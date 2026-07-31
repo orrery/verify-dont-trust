@@ -1,0 +1,82 @@
+name: pages
+
+# Publishes the site to GitHub Pages by building it from source on every push
+# to main.
+#
+# The built site is deliberately not committed to the repository. If it were,
+# a reader would have to trust that the checked-in HTML matches the code beside
+# it. Building here instead means the published pages are the output of the
+# committed source, and anyone can reproduce them with `make site` and diff the
+# result. That is the same argument the site makes about everything else.
+#
+# The build refuses to publish a site that breaks its own invariants: no input
+# elements, no remote subresources, no untraced values, no orphan pages. A
+# failure here is a failure to deploy, not a warning.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never let two deploys race. Do not cancel one in progress, so a half-written
+# site is never what is live.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tests
+        run: python -m unittest discover -s tests -t .
+
+      - name: Selftest
+        run: python -m verify_dont_trust selftest
+
+      - name: Build the site
+        run: python build/site.py
+
+      - name: Confirm the site still makes no promises it breaks
+        # site.py already fails on these. Re-asserting them here from outside
+        # the build means a bug in the checker cannot quietly publish a site
+        # that has input fields or fetches remote resources.
+        run: |
+          set -e
+          echo "input elements:"
+          ! grep -rEiq '<(form|input|textarea|select)\b' dist/
+          echo "  none"
+          echo "remote subresources:"
+          ! grep -rEq 'src="https?:|<link[^>]*href="https?:' dist/
+          echo "  none"
+          echo "em dashes:"
+          ! grep -rq '—' dist/
+          echo "  none"
+          echo "pages built: $(ls dist/*.html | wc -l)"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

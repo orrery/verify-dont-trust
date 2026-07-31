@@ -1,0 +1,65 @@
+name: tests
+
+# Runs on every push and pull request. Nothing here needs the network, a
+# package index, or a container beyond a stock Python, which is the same claim
+# the project makes to its readers.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The README claims 3.11 or later. This is what checks that claim.
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: No dependencies to install
+        run: |
+          echo "This project installs nothing. Standard library only."
+          python --version
+
+      - name: Tests
+        run: python -m unittest discover -s tests -t .
+
+      - name: Every published test vector, including the slow BIP39 seeds
+        run: python -m unittest discover -s tests -t .
+        env:
+          VDT_FULL_VECTORS: "1"
+
+      - name: Selftest
+        run: python -m verify_dont_trust selftest
+
+      - name: RIPEMD-160 availability on this runner
+        # Not a pass/fail check. OpenSSL 3.x moves RIPEMD-160 to a legacy
+        # provider, so the hashlib comparison test often skips. Printing it
+        # makes the skip visible rather than silent, which is the whole point
+        # the module docstring makes.
+        run: |
+          python -c "import hashlib; print('ripemd160 in hashlib:', 'ripemd160' in hashlib.algorithms_available)"
+
+  reproducible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the release twice and compare
+        run: python build/release.py --verify

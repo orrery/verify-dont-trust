@@ -41,6 +41,22 @@ publish a page that breaks this.
 For real verification, download the offline toolkit, read it, and run it on an
 air-gapped machine.
 
+## The site
+
+Published from `main` at <https://orrery.github.io/verify-dont-trust/>.
+
+It is built by GitHub Actions from the source in this repository, not committed
+as HTML. That is deliberate: a checked-in site would have to be taken on trust,
+whereas a built one can be reproduced with `make site` and diffed against what
+is live. The workflow refuses to deploy if the build's invariants fail.
+
+One limitation worth stating rather than glossing over. GitHub Pages cannot set
+custom response headers, so the ones in `dist/HEADERS.txt` (`frame-ancestors`,
+`X-Content-Type-Options`, `Permissions-Policy` and the rest) are **not** applied
+there. The per-page `Content-Security-Policy` in each document's `<meta>` still
+is, which is what stops the page fetching anything. If you host it yourself,
+apply those headers.
+
 ## Requirements
 
 Python 3.11 or later. Nothing else: no `pip install`, no `node_modules`, no
