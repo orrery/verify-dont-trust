@@ -1,0 +1,90 @@
+{
+  "specification": "BIP173 and BIP350",
+  "source_bip173": {
+    "source_url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0173.mediawiki",
+    "source_sha256": "b19eab06b264bbd15ad7f7d640fa34de8f4a8809fba8a6ecc3e165545b27a543"
+  },
+  "source_bip350": {
+    "source_url": "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0350.mediawiki",
+    "source_sha256": "63634b06aa8bae88b31929674736e74964c4598684269ac2b0b140c43a7a0dec"
+  },
+  "note": "BIP350 supersedes BIP173 for witness versions 1 and above: v0 uses the bech32 checksum constant 1, v1+ uses bech32m's 0x2bc830a3. Several addresses listed as valid in BIP173 are therefore invalid today. Only the witness-v0 entries matter for P2WPKH.",
+  "valid_bech32": [
+    "A12UEL5L",
+    "a12uel5l",
+    "an83characterlonghumanreadablepartthatcontainsthenumber1andtheexcludedcharactersbio1tt5tgs",
+    "abcdef1qpzry9x8gf2tvdw0s3jn54khce6mua7lmqqqxw",
+    "11qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqc8247j",
+    "split1checkupstagehandshakeupstreamerranterredcaperred2y9e3w",
+    "?1ezyfcl"
+  ],
+  "valid_bech32m": [
+    "A1LQFN3A",
+    "a1lqfn3a",
+    "an83characterlonghumanreadablepartthatcontainsthetheexcludedcharactersbioandnumber11sg7hg6",
+    "abcdef1l7aum6echk45nj3s0wdvt2fg8x9yrzpqzd3ryx",
+    "11llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllludsr8",
+    "split1checkupstagehandshakeupstreamerranterredcaperredlc445v",
+    "?1v759aa"
+  ],
+  "bip173_address_vectors": [
+    {
+      "address": "BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4",
+      "script_pubkey": "0014751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    {
+      "address": "tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3q0sl5k7",
+      "script_pubkey": "00201863143c14c5166804bd19203356da136c985678cd4d27a1b8c6329604903262"
+    },
+    {
+      "address": "bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7k7grplx",
+      "script_pubkey": "5128751e76e8199196d454941c45d1b3a323f1433bd6751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    {
+      "address": "BC1SW50QA3JX3S",
+      "script_pubkey": "6002751e"
+    },
+    {
+      "address": "bc1zw508d6qejxtdg4y5r3zarvaryvg6kdaj",
+      "script_pubkey": "5210751e76e8199196d454941c45d1b3a323"
+    },
+    {
+      "address": "tb1qqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesrxh6hy",
+      "script_pubkey": "0020000000c4a5cad46221b2a187905e5266362b99d5e91c6ce24d165dab93e86433"
+    }
+  ],
+  "bip350_address_vectors": [
+    {
+      "address": "BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4",
+      "script_pubkey": "0014751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    {
+      "address": "tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3q0sl5k7",
+      "script_pubkey": "00201863143c14c5166804bd19203356da136c985678cd4d27a1b8c6329604903262"
+    },
+    {
+      "address": "bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7kt5nd6y",
+      "script_pubkey": "5128751e76e8199196d454941c45d1b3a323f1433bd6751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    {
+      "address": "BC1SW50QGDZ25J",
+      "script_pubkey": "6002751e"
+    },
+    {
+      "address": "bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs",
+      "script_pubkey": "5210751e76e8199196d454941c45d1b3a323"
+    },
+    {
+      "address": "tb1qqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesrxh6hy",
+      "script_pubkey": "0020000000c4a5cad46221b2a187905e5266362b99d5e91c6ce24d165dab93e86433"
+    },
+    {
+      "address": "tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c",
+      "script_pubkey": "5120000000c4a5cad46221b2a187905e5266362b99d5e91c6ce24d165dab93e86433"
+    },
+    {
+      "address": "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0",
+      "script_pubkey": "512079be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+    }
+  ]
+}

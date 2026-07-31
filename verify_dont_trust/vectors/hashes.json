@@ -1,0 +1,45 @@
+{
+  "specification": "FIPS 180-4, RFC 4231, and the RIPEMD-160 reference paper",
+  "sources": {
+    "sha256": "https://csrc.nist.gov/publications/detail/fips/180/4/final",
+    "sha512": "https://csrc.nist.gov/publications/detail/fips/180/4/final",
+    "ripemd160": "https://homes.esat.kuleuven.be/~bosselae/ripemd160.html",
+    "hmac": "https://www.rfc-editor.org/rfc/rfc4231"
+  },
+  "note": "Published digests, so that `selftest` can check the hash implementations on a machine with no test suite and no network. The test modules carry their own copies of these values; tests/test_shipped_vectors.py checks the two agree, so a typo here cannot go unnoticed.",
+  "sha256": [
+    { "message_utf8": "", "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+    { "message_utf8": "abc", "digest": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
+    { "message_utf8": "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", "digest": "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" }
+  ],
+  "sha512": [
+    { "message_utf8": "", "digest": "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e" },
+    { "message_utf8": "abc", "digest": "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f" }
+  ],
+  "ripemd160": [
+    { "message_utf8": "", "digest": "9c1185a5c5e9fc54612808977ee8f548b2258d31" },
+    { "message_utf8": "abc", "digest": "8eb208f7e05d987a9b044a8e98c6b087f15a0bfc" },
+    { "message_utf8": "message digest", "digest": "5d0689ef49d2fae572b881b123a85ffa21595f36" }
+  ],
+  "hmac_sha512": [
+    {
+      "key_hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+      "data_utf8": "Hi There",
+      "mac": "87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854"
+    },
+    {
+      "key_utf8": "Jefe",
+      "data_utf8": "what do ya want for nothing?",
+      "mac": "164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737"
+    }
+  ],
+  "derived_constants": {
+    "note": "The first entries of each derived table, so selftest can report that its constants come from prime roots rather than a paste.",
+    "sha256_initial_hash_values_first": "6a09e667",
+    "sha256_round_constants_first": "428a2f98",
+    "sha512_initial_hash_values_first": "6a09e667f3bcc908",
+    "sha512_round_constants_first": "428a2f98d728ae22",
+    "ripemd160_left_constant_second": "5a827999",
+    "ripemd160_right_constant_first": "50a28be6"
+  }
+}

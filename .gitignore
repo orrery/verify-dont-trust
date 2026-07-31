@@ -1,0 +1,22 @@
+# Build output. Both are reproducible from source, so committing them would
+# add noise and invite someone to trust a checked-in artifact over a rebuild.
+/dist/
+/release/
+/build/__pycache__/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editor / OS
+.DS_Store
+*.swp
+
+# Never commit anything that could hold a real secret.
+# The project handles no secrets, and nothing here should ever appear.
+*.seed
+*.mnemonic
+*.xprv
+dice.txt
+entropy.txt
