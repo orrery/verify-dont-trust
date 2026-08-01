@@ -1397,8 +1397,12 @@ def _pages(derivation: WalletDerivation) -> list[Page]:
                 "appears anywhere, because a double carries 53 bits of mantissa "
                 "and 32 exact bits of a fractional part are needed. That is close "
                 "enough to work by accident on some values, and wrong on others.",
+                'The file below is the whole of SHA-256. It imports the root '
+                'arithmetic from <code>roots.py</code>, which is published in '
+                'full on <a href="source.html#file-roots-py">Source Code</a> '
+                "along with every other file the package needs.",
             ],
-            ("verify_dont_trust/roots.py", None),
+            ("verify_dont_trust/sha256.py", None),
             [
                 ("Initial value 0", "6a09e667  = fractional sqrt(2)"),
                 ("Round constant 0", "428a2f98  = fractional cbrt(2)"),
