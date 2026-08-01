@@ -137,6 +137,24 @@ def check_no_remote_resources(page: str, text: str, report: CheckReport) -> None
         report.fail(page, "declares connect-src; the page must not be able to fetch")
 
 
+def check_no_unrunnable_code(page: str, text: str, report: CheckReport) -> None:
+    """No extracts. Every piece of code on the site is a complete file.
+
+    An extract refers to names defined above it, so it cannot be saved and run.
+    Showing one means a reader who wants to try it has to go and fetch the
+    repository, and being asked to fetch code before you can read it is being
+    asked to trust the fetch. The whole point of publishing the files here is
+    that nothing has to be taken on faith.
+    """
+    if 'data-kind="excerpt"' in text:
+        count = text.count('data-kind="excerpt"')
+        report.fail(
+            page,
+            f"shows {count} code extract(s). Publish the complete file instead: "
+            "an extract cannot be saved and run.",
+        )
+
+
 def check_no_dashes_as_punctuation(page: str, text: str, report: CheckReport) -> None:
     """No em or en dashes anywhere in a page.
 
@@ -321,6 +339,7 @@ def check_directory(
         check_no_input_elements(page, text, report)
         check_no_remote_resources(page, text, report)
         check_no_dashes_as_punctuation(page, text, report)
+        check_no_unrunnable_code(page, text, report)
         check_instructions_are_platform_explicit(page, text, report)
         check_code_blocks_are_copyable(page, text, report)
         check_values_are_traced(page, text, known_values, report)

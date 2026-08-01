@@ -1076,7 +1076,13 @@ def dice_to_address(derivation: WalletDerivation) -> Page:
                         "outcomes from the distribution and makes your entropy "
                         "worse. Every sequence is equally likely."
                     ),
-                    code("verify_dont_trust/entropy.py", "dice-to-entropy"),
+                    paragraph(
+                        "The complete file, not an extract. Save it at the path "
+                        "shown and it works. Every other file the package needs "
+                        'is on <a href="source.html">Source Code</a>, each one '
+                        "whole."
+                    ),
+                    code("verify_dont_trust/entropy.py", None),
                 ),
                 section(
                     "stage-2",

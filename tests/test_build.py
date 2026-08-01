@@ -400,14 +400,26 @@ class SiteIsSelfSufficientTests(unittest.TestCase):
         self.assertIn("complete-file", whole)
         self.assertIn("save as", whole)
 
-    def test_excerpts_say_they_are_excerpts(self) -> None:
-        """An extract refers to names defined above it and cannot be run, so it
-        must not be presented as though it can."""
+    def test_extracts_are_marked_and_offer_no_copy_button(self) -> None:
+        """The renderer still supports extracts, and marks them honestly. The
+        site publishes none: check_no_unrunnable_code fails the build if one
+        appears, because an extract cannot be saved and run."""
         from build.codeblock import read_excerpt, render_code_block
 
         part = render_code_block(read_excerpt("verify_dont_trust/sha256.py", "padding"))
         self.assertNotIn("data-source-path", part)
+        self.assertNotIn("data-copy", part)
         self.assertIn("excerpt, not a complete file", part)
+
+    def test_the_site_publishes_no_extracts_at_all(self) -> None:
+        from build.check import CheckReport, check_no_unrunnable_code
+
+        report = CheckReport()
+        check_no_unrunnable_code(
+            "p.html", '<figure class="code excerpt" data-kind="excerpt">x</figure>', report
+        )
+        self.assertFalse(report.passed)
+        self.assertIn("complete file", report.problems[0])
 
 
 class CitationTests(unittest.TestCase):
@@ -518,6 +530,14 @@ class BuiltSiteTests(unittest.TestCase):
     def test_the_target_address_appears_on_the_walkthrough(self) -> None:
         text = (self.output / "dice-to-address.html").read_text(encoding="utf-8")
         self.assertIn("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu", text)
+
+    def test_no_page_shows_code_that_cannot_be_run(self) -> None:
+        """Every code block on the built site is a complete file. This is the
+        one the walkthrough kept failing: its Stage 1 showed the dice_to_entropy
+        function on its own, which refers to eight names defined elsewhere."""
+        for path in self.output.glob("*.html"):
+            with self.subTest(page=path.name):
+                self.assertNotIn('data-kind="excerpt"', path.read_text(encoding="utf-8"))
 
     def test_pages_that_show_values_link_their_sources(self) -> None:
         from build.content import SOURCES_BY_PAGE
