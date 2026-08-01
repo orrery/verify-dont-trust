@@ -1,0 +1,67 @@
+name: release
+
+# Publishes a release when a version tag is pushed.
+#
+# The archives are built here rather than uploaded from someone's laptop, and
+# GitHub attests that they came from this workflow in this repository. That
+# attestation is checkable with a single command, which is what makes the
+# instruction on the Offline Toolkit page something a reader can actually
+# follow rather than a gesture at one.
+#
+#     git tag v0.1.0
+#     git push origin v0.1.0
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tests must pass before anything is published
+        run: python -m unittest discover -s tests -t .
+
+      - name: Selftest
+        run: python -m verify_dont_trust selftest
+
+      - name: Build the release, and confirm it is reproducible
+        run: |
+          python build/release.py --verify
+          python build/release.py
+
+      - name: Show what will be published
+        run: |
+          cd release
+          ls -l
+          cat MANIFEST.sha256
+
+      - name: Attest that these artifacts were built by this workflow
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/verify-dont-trust-*.tar.gz
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "${GITHUB_REF_NAME}" \
+            --notes-file release/VERIFYING.txt \
+            release/verify-dont-trust-*.tar.gz \
+            release/MANIFEST.sha256 \
+            release/VERIFYING.txt

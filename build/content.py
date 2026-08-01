@@ -49,70 +49,117 @@ def code(path: str, region: str | None = None, caption: str = "") -> str:
 # somebody other than this project, so a reader can confirm that what we
 # checked against is itself legitimate.
 SPECIFICATIONS = {
+    # Each entry is (title, url, publisher). The publisher is shown on the
+    # page, because "NIST" and "a co-author's university homepage" are not the
+    # same kind of citation and a reader should not have to guess which one
+    # they are looking at.
+    #
+    # Where a standards body publishes both a landing page and the document,
+    # the document itself is linked. A landing page is a wrapper; the PDF is
+    # the thing that actually says what SHA-256 does.
     "fips180": (
-        "FIPS 180-4, Secure Hash Standard (SHA-256, SHA-512)",
+        "FIPS 180-4, Secure Hash Standard",
+        "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf",
+        "NIST, the document itself",
+    ),
+    "fips180page": (
+        "FIPS 180-4 publication record",
         "https://csrc.nist.gov/publications/detail/fips/180/4/final",
+        "NIST, Computer Security Resource Center",
+    ),
+    "cavp": (
+        "Cryptographic Algorithm Validation Program, secure hashing",
+        "https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/secure-hashing",
+        "NIST, the official SHA test vector programme",
+    ),
+    "fips198": (
+        "FIPS 198-1, The Keyed-Hash Message Authentication Code",
+        "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.198-1.pdf",
+        "NIST, the document itself",
     ),
     "ripemd": (
-        "RIPEMD-160 reference page and test vectors, Dobbertin, Bosselaers, Preneel",
+        "RIPEMD-160 reference page and test vectors",
         "https://homes.esat.kuleuven.be/~bosselae/ripemd160.html",
+        "Bosselaers, KU Leuven. Not a standards body: see the note below.",
+    ),
+    "rfc2104": (
+        "RFC 2104, HMAC: Keyed-Hashing for Message Authentication",
+        "https://www.rfc-editor.org/rfc/rfc2104",
+        "IETF, via the RFC Editor",
     ),
     "rfc4231": (
-        "RFC 4231, HMAC-SHA test vectors",
+        "RFC 4231, HMAC-SHA identifiers and test vectors",
         "https://www.rfc-editor.org/rfc/rfc4231",
+        "IETF, via the RFC Editor",
     ),
     "rfc8018": (
-        "RFC 8018, PKCS #5: PBKDF2",
+        "RFC 8018, PKCS #5: Password-Based Cryptography Specification v2.1",
         "https://www.rfc-editor.org/rfc/rfc8018#section-5.2",
+        "IETF, via the RFC Editor",
     ),
     "rfc7914": (
-        "RFC 7914 section 11, PBKDF2-HMAC-SHA256 vectors",
+        "RFC 7914 section 11, PBKDF2-HMAC-SHA256 test vectors",
         "https://www.rfc-editor.org/rfc/rfc7914",
+        "IETF, via the RFC Editor",
     ),
     "sec2": (
-        "SEC 2 section 2.4.1, the secp256k1 curve parameters",
+        "SEC 2 v2.0 section 2.4.1, recommended elliptic curve domain parameters",
         "https://www.secg.org/sec2-v2.pdf",
+        "SECG, the body that defined secp256k1",
     ),
     "bip32": (
         "BIP32, Hierarchical Deterministic Wallets",
         "https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki",
+        "the Bitcoin BIPs repository, where BIPs are published",
     ),
     "bip39": (
         "BIP39, Mnemonic code for generating deterministic keys",
         "https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki",
+        "the Bitcoin BIPs repository, where BIPs are published",
     ),
     "bip39words": (
         "BIP39 English word list",
         "https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt",
+        "the Bitcoin BIPs repository, where BIPs are published",
     ),
     "bip84": (
         "BIP84, Derivation scheme for P2WPKH based accounts",
         "https://github.com/bitcoin/bips/blob/master/bip-0084.mediawiki",
+        "the Bitcoin BIPs repository, where BIPs are published",
     ),
     "bip141": (
         "BIP141, Segregated Witness",
         "https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki",
+        "the Bitcoin BIPs repository, where BIPs are published",
     ),
     "bip173": (
         "BIP173, Base32 address format for native v0-16 witness outputs",
         "https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki",
+        "the Bitcoin BIPs repository, where BIPs are published",
     ),
     "bip350": (
         "BIP350, Bech32m format for v1+ witness addresses",
         "https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki",
+        "the Bitcoin BIPs repository, where BIPs are published",
     ),
 }
 
+
 SOURCES_BY_PAGE: dict[str, tuple[tuple[str, str], ...]] = {
     "entropy": (("fips180", "SHA-256, used to compress the rolls"),),
-    "sha256": (("fips180", "the specification this file implements"),),
+    "sha256": (
+        ("fips180", "the specification this file implements"),
+        ("cavp", "NIST's official test vector programme for the SHA family"),
+    ),
     "bip39": (
         ("bip39", "the specification this file implements"),
         ("bip39words", "the word list, which you can diff against ours"),
     ),
     "pbkdf2": (
-        ("rfc8018", "PBKDF2"),
+        ("rfc2104", "the definition of HMAC, which this file implements"),
+        ("fips198", "NIST's version of the same construction"),
         ("rfc4231", "the HMAC vectors we check against"),
+        ("rfc8018", "the PBKDF2 construction"),
         ("rfc7914", "the PBKDF2-HMAC-SHA256 vectors we check against"),
     ),
     "bip32": (("bip32", "the specification, and its five test vectors"),),
@@ -179,13 +226,20 @@ def stage_context(slug: str) -> str:
 # Onward links for pages that are not stages. Stage pages get theirs from
 # STAGE_SEQUENCE, so they are not listed here.
 RELATED_BY_PAGE: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "first-principles": (
+        ("dice-to-address", "From Dice to Address", "the whole chain, with real values"),
+        ("entropy", "Entropy", "the first stage, and the only irreplaceable one"),
+        ("glossary", "Glossary", "anything left undefined"),
+    ),
     "index": (
         ("start-here", "Start Here", "what you need, and in what order"),
+        ("first-principles", "First Principles", "what a hash and a key actually are"),
         ("dice-to-address", "From Dice to Address", "the complete walkthrough"),
         ("incidents", "Security Incidents", "why the arithmetic being right is not enough"),
         ("toolkit", "Offline Toolkit", "running it yourself, disconnected"),
     ),
     "start-here": (
+        ("first-principles", "First Principles", "read this first if the terms are unfamiliar"),
         ("dice-to-address", "From Dice to Address", "the walkthrough this all builds to"),
         ("entropy", "Entropy", "the first stage, and the only irreplaceable one"),
         ("test-vectors", "Test Vectors", "what this project checks itself against"),
@@ -224,6 +278,7 @@ RELATED_BY_PAGE: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("sha256", "SHA-256", "the module to read first"),
     ),
     "glossary": (
+        ("first-principles", "First Principles", "the same ideas explained rather than defined"),
         ("dice-to-address", "From Dice to Address", "these terms in the order they appear"),
         ("bip32", "BIP32", "chain codes, hardening, fingerprints"),
         ("segwit", "Native SegWit", "witness programs and script types"),
@@ -273,8 +328,8 @@ def sources_section(slug: str) -> str:
     # be a trap for the next person to add a line to this function.
     items = []
     for key, description in entries:
-        title, url = SPECIFICATIONS[key]
-        items.append((title, url, description))
+        title, url, publisher = SPECIFICATIONS[key]
+        items.append((title, url, publisher, description))
 
     return section(
         "sources",
@@ -288,6 +343,51 @@ def sources_section(slug: str) -> str:
         ),
         citations(items),
     )
+
+
+def platform_commands(linux: str, macos: str, caption: str = "") -> str:
+    """A command that differs between Linux and macOS, with both spelled out.
+
+    Writing only the Linux form assumes the reader is on Linux, and a macOS
+    reader gets "command not found" with no hint that the instruction was fine
+    and only the platform was wrong. ``check.py`` fails the build if a page
+    mentions sha256sum without its macOS counterpart.
+    """
+    return (
+        render_plain_block(linux, caption=caption or "Linux")
+        + "\n"
+        + render_plain_block(macos, caption="macOS, which has no sha256sum")
+    )
+
+
+def _step(number: int, title: str, *blocks: str, explained_at=None) -> str:
+    """One numbered step of a procedure, linked to where it is explained.
+
+    A numbered list on its own tells a reader what to type but not why, and the
+    page that says why is somewhere else entirely. That gap is where people
+    either give up or follow instructions they do not understand, which is the
+    opposite of what this site is for. So every step that has a reason carries
+    a link to it.
+
+    ``explained_at`` is (slug, page title, why) with an optional fourth element
+    naming a section anchor on that page.
+    """
+    pieces = [
+        f'<h3 class="step-title">'
+        f'<span class="step-number">{number}</span>{html.escape(title)}</h3>'
+    ]
+    pieces.extend(blocks)
+
+    if explained_at:
+        slug, page_title, why = explained_at[0], explained_at[1], explained_at[2]
+        anchor = explained_at[3] if len(explained_at) > 3 else ""
+        href = f"{slug}.html" + (f"#{anchor}" if anchor else "")
+        pieces.append(
+            f'<p class="step-explained">Why: '
+            f'<a href="{href}">{html.escape(page_title)}</a>, {why}.</p>'
+        )
+
+    return f'<div class="step" id="step-{number}">' + "".join(pieces) + "</div>"
 
 
 def usage_section(slug: str) -> str:
@@ -312,6 +412,253 @@ def usage_section(slug: str) -> str:
             "fail rather than publish a stale one."
         ),
         usage.render_all(examples),
+    )
+
+
+def first_principles(derivation: WalletDerivation) -> Page:
+    return Page(
+        slug="first-principles",
+        title="First Principles",
+        summary=(
+            "What a hash actually is, what entropy actually measures, and what a "
+            "key actually is. Enough to follow the rest of the site without "
+            "taking anything on faith."
+        ),
+        body="\n".join(
+            [
+                paragraph(
+                    "The pages that follow implement SHA-256, elliptic curves and "
+                    "address encoding. None of that is readable unless a few "
+                    "ideas underneath it are clear first. This page covers them "
+                    "in plain terms. It assumes you can use a terminal and "
+                    "nothing else."
+                ),
+                paragraph(
+                    "There is no mathematics here beyond counting and doubling. "
+                    "The demonstrations run real code from this project, and "
+                    "their output was produced by running them."
+                ),
+                section(
+                    "hash",
+                    "A hash is a fingerprint",
+                    paragraph(
+                        "A hash function takes any amount of data and returns a "
+                        "fixed-size result. SHA-256 always returns 32 bytes, "
+                        "whether you give it one letter or a film."
+                    ),
+                    paragraph("Three properties matter, and you can check all of them:"),
+                    unordered_list(
+                        [
+                            "<strong>Deterministic.</strong> The same input always gives the same output. Not sometimes. Always, on every machine, forever.",
+                            "<strong>Fixed size.</strong> The output length never changes, so the output cannot contain the input. Information is genuinely thrown away.",
+                            "<strong>Avalanche.</strong> Change one bit of the input and about half the output bits flip. There is no partial similarity to exploit: a near-miss tells you nothing.",
+                        ]
+                    ),
+                    warning(
+                        "A hash is not encryption. Encryption is reversible if you "
+                        "hold the key; a hash has no key and nothing can reverse "
+                        "it. It is also not compression, because the original "
+                        "cannot be recovered, and it is not a random number "
+                        "generator, because it has no randomness of its own. It "
+                        "returns exactly what its input determines."
+                    ),
+                ),
+                section(
+                    "one-way",
+                    "What one-way means",
+                    paragraph(
+                        "Given some data, computing its hash takes microseconds. "
+                        "Given a hash, finding data that produces it is not "
+                        "something anyone knows how to do faster than trying "
+                        "possibilities one at a time."
+                    ),
+                    paragraph(
+                        "Note the careful wording. Not <em>impossible</em>: "
+                        "infeasible. There is no proof that no shortcut exists, "
+                        "only decades of people failing to find one. That is the "
+                        "actual claim, and it is weaker than people assume. It is "
+                        "also the claim the entire system rests on."
+                    ),
+                ),
+                usage_section("first-principles"),
+                section(
+                    "entropy",
+                    "Entropy is counting, not randomness",
+                    paragraph(
+                        "&ldquo;Entropy&rdquo; sounds vague. It is not. It counts how many "
+                        "equally likely possibilities there are, expressed as "
+                        "doublings."
+                    ),
+                    value_table(
+                        [
+                            ("1 bit", "2 possibilities, like a coin"),
+                            ("2 bits", "4 possibilities"),
+                            ("10 bits", "1,024 possibilities"),
+                            ("128 bits", "about 340 undecillion, a 39-digit number"),
+                            ("256 bits", "that number squared"),
+                        ],
+                        caption="Each bit doubles the search space",
+                    ),
+                    paragraph(
+                        "One die roll is not a whole number of bits. Six outcomes "
+                        "sit between four and eight, so a roll is worth log2(6), "
+                        "about 2.585 bits. That is why 100 rolls are needed for a "
+                        "256-bit target and 50 for 128."
+                    ),
+                    warning(
+                        "The trap: looking random and being unpredictable are "
+                        "different things. The output of a hash always looks "
+                        "random, even when its input was the word "
+                        "<code>password</code>. Entropy is a property of how the "
+                        "input was chosen, not of how the output appears. You "
+                        "cannot inspect a number and tell whether it was well "
+                        "generated, which is exactly why the dice matter."
+                    ),
+                ),
+                section(
+                    "keys",
+                    "A private key is a number",
+                    paragraph(
+                        "That is the whole of it. A private key is an integer "
+                        "below about 2**256. Owning bitcoin means knowing such a "
+                        "number, and nothing more; there is no account, no "
+                        "registration, and nobody to ask."
+                    ),
+                    paragraph(
+                        "The public key is computed from the private key by an "
+                        "operation that is quick forwards and, as far as anyone "
+                        "knows, infeasible backwards. So you can publish the "
+                        "public key safely: it identifies you without revealing "
+                        "the number that controls the coins."
+                    ),
+                    paragraph(
+                        "That asymmetry is the only thing standing between your "
+                        'coins and everybody else. See '
+                        '<a href="secp256k1.html">secp256k1</a> for what the '
+                        "operation actually is."
+                    ),
+                ),
+                section(
+                    "checksum",
+                    "A checksum is not a signature",
+                    paragraph(
+                        "These get confused constantly, and the difference "
+                        "matters when you are deciding what a green tick means."
+                    ),
+                    panels(
+                        (
+                            "A checksum catches accidents",
+                            paragraph(
+                                "A few extra characters derived from the data. If "
+                                "you mistype one letter of an address, the "
+                                "checksum will not match and your wallet will "
+                                "refuse it. Anyone can compute one, so it proves "
+                                "nothing about who made the data. It defends "
+                                "against typos, not against people."
+                            ),
+                        ),
+                        (
+                            "A signature catches people",
+                            paragraph(
+                                "Proof that whoever produced it knew a particular "
+                                "private key, without revealing that key. Only the "
+                                "keyholder can make one, and anybody can check it. "
+                                "This is what actually authorises spending."
+                            ),
+                        ),
+                    ),
+                    note(
+                        "The BIP39 checksum on your 24 words is the first kind. It "
+                        "confirms the words are well-formed. It says nothing about "
+                        "whether they are yours, or safe, or generated properly."
+                    ),
+                ),
+                section(
+                    "derived",
+                    "Why keys are derived instead of stored",
+                    paragraph(
+                        "A wallet needs many keys, mostly for privacy: reusing one "
+                        "address publishes your entire history to anyone who "
+                        "looks. Storing hundreds of unrelated keys would mean "
+                        "backing up again every time you received a payment."
+                    ),
+                    paragraph(
+                        "Instead one secret, the seed, generates all of them by a "
+                        "fixed procedure. Same seed and same path, same keys, on "
+                        "any correct wallet, forever. The backup becomes a single "
+                        "thing that never changes, and that is what your 24 words "
+                        "are."
+                    ),
+                    paragraph(
+                        "The cost is that the procedure has to be followed "
+                        'exactly. This is why <a href="bip32.html">the derivation '
+                        "path</a> is part of your backup, not an implementation "
+                        "detail."
+                    ),
+                ),
+                section(
+                    "address",
+                    "An address is a condition, not an account",
+                    paragraph(
+                        "An address does not hold anything and is not owned by "
+                        "anyone. It is a compact way of writing down the "
+                        "conditions under which some coins may be spent, and for "
+                        "an ordinary wallet that condition is: whoever can sign "
+                        "with the key matching this fingerprint."
+                    ),
+                    paragraph(
+                        "Note that the address contains the <em>hash</em> of your "
+                        "public key, not the public key itself. The key is only "
+                        'revealed when you spend. See <a href="segwit.html">Native '
+                        "SegWit</a>."
+                    ),
+                ),
+                section(
+                    "notation",
+                    "Reading the notation",
+                    paragraph(
+                        "The stages show working, and the working uses a handful "
+                        "of conventions. None is complicated."
+                    ),
+                    value_table(
+                        [
+                            ("hex", "base 16, digits 0-9 then a-f. Two hex characters are one byte. 0x34 is 52."),
+                            ("byte", "eight bits, a number from 0 to 255"),
+                            ("big-endian", "most significant byte written first, the way we write ordinary numbers"),
+                            ("XOR", "combine two values bit by bit; 1 where the bits differ, 0 where they match"),
+                            ("mod p", "the remainder after dividing by p, so values wrap round instead of growing"),
+                            ("||", "concatenation: put these bytes after those bytes"),
+                            ("2**256", "2 multiplied by itself 256 times"),
+                        ]
+                    ),
+                    note(
+                        "One convention causes more confusion than the rest. When "
+                        "dice rolls are hashed, the digit <code>4</code> is "
+                        "recorded as the ASCII character, byte <code>0x34</code>, "
+                        "not as the value four. Encode it the other way and you "
+                        "get a completely different and equally valid wallet from "
+                        "the same physical dice."
+                    ),
+                ),
+                section(
+                    "next",
+                    "What to read next",
+                    paragraph(
+                        'If that all landed, <a href="dice-to-address.html">From '
+                        "Dice to Address</a> walks the whole chain with real "
+                        "values. If you would rather build up one stage at a "
+                        'time, start with <a href="entropy.html">Entropy</a>, '
+                        "which is where the only irreplaceable part of a wallet "
+                        "comes from."
+                    ),
+                    paragraph(
+                        'Any term that was not defined here is in the '
+                        '<a href="glossary.html">Glossary</a>.'
+                    ),
+                ),
+            ]
+        ),
+        reproduce_command="python -m verify_dont_trust selftest",
     )
 
 
@@ -447,8 +794,10 @@ def start_here(derivation: WalletDerivation) -> Page:
                         "People who already hold their own keys and want to "
                         "check their tools rather than believe them. You should "
                         "be comfortable in a terminal and able to read basic "
-                        "Python. You are not expected to know how SHA-256 works; "
-                        "that is what the pages are for."
+                        "Python. No cryptography background is assumed: if terms "
+                        "like hash, entropy or public key are not solid, read "
+                        "<a href=\"first-principles.html\">First Principles</a> "
+                        "first and the rest will follow."
                     ),
                 ),
                 section(
@@ -488,12 +837,84 @@ def start_here(derivation: WalletDerivation) -> Page:
                     ),
                     ordered_list(
                         [
-                            'Establish that <a href="sha256.html">SHA-256</a> is correct, using NIST vectors and a derivation of its constants.',
-                            "Then the other hashes, HMAC and PBKDF2, which are built on it.",
-                            'Then <a href="bip39.html">BIP39</a>, whose word list you can now check.',
-                            'Then <a href="secp256k1.html">secp256k1</a> and <a href="bip32.html">BIP32</a>.',
-                            'Only then the <a href="segwit.html">address</a>, and finally your hardware wallet.',
+                            'Establish that <a href="sha256.html#checks">SHA-256 is correct</a>, using NIST vectors and a derivation of its constants.',
+                            'Then <a href="pbkdf2.html#explanation">HMAC and PBKDF2</a>, which are built on it.',
+                            'Then <a href="bip39.html#checks">BIP39</a>, whose word list you can now check.',
+                            'Then <a href="secp256k1.html#checks">secp256k1</a> and <a href="bip32.html#checks">BIP32</a>.',
+                            'Then <a href="segwit.html#checks">the address</a> itself.',
+                            'Only then <a href="hardware-wallet.html#method">compare against a hardware wallet</a>.',
                         ]
+                    ),
+                ),
+                section(
+                    "setup",
+                    "Setting it up",
+                    paragraph(
+                        "Every step below was run from an empty directory before "
+                        "being written down, and a job in continuous integration "
+                        "runs exactly these commands on every push, so they cannot "
+                        "quietly stop working."
+                    ),
+                    paragraph("<strong>1. Get the source.</strong>"),
+                    render_plain_block(
+                        "git clone https://github.com/orrery/verify-dont-trust.git\n"
+                        "cd verify-dont-trust"
+                    ),
+                    paragraph(
+                        "<strong>2. Check your Python.</strong> 3.11 or later. "
+                        "Nothing else is required."
+                    ),
+                    render_plain_block("python3 --version"),
+                    paragraph(
+                        "<strong>3. Make a virtual environment.</strong> This "
+                        "project has no dependencies, so a virtual environment "
+                        "installs nothing and is not strictly needed. It is worth "
+                        "doing anyway: it pins which interpreter you are using and "
+                        "keeps this work separate from the rest of your system."
+                    ),
+                    render_plain_block(
+                        "python3 -m venv .venv\n"
+                        ". .venv/bin/activate"
+                    ),
+                    note(
+                        "On Windows the activate step is "
+                        "<code>.venv\\Scripts\\activate</code>. On Debian and "
+                        "Ubuntu, <code>python3 -m venv</code> may first need "
+                        "<code>apt install python3-venv</code>, which is the only "
+                        "package this project will ever ask you to install, and "
+                        "only to create the empty environment."
+                    ),
+                    paragraph(
+                        "<strong>4. Confirm the environment is genuinely empty.</strong> "
+                        "If this lists anything beyond pip, you are not running "
+                        "what this repository contains."
+                    ),
+                    render_plain_block("pip list"),
+                    render_output_block(
+                        "Package Version\n" + ("-" * 7) + " " + ("-" * 7) + "\npip     26.1.1",
+                        caption="What it printed when these steps were verified",
+                    ),
+                    paragraph("<strong>5. Run the tests.</strong>"),
+                    render_plain_block("python -m unittest discover -s tests -t ."),
+                    render_output_block(
+                        "----------------------------------------------------------------------\n"
+                        "Ran 306 tests in 60.174s\n"
+                        "\n"
+                        "OK",
+                        caption="Takes about a minute. Pure Python cryptography is slow on purpose.",
+                    ),
+                    paragraph(
+                        "<strong>6. Check every stage against its specification.</strong>"
+                    ),
+                    render_plain_block("python -m verify_dont_trust selftest"),
+                    paragraph("<strong>7. Rebuild this site and compare it with what you are reading.</strong>"),
+                    render_plain_block("python build/site.py"),
+                    warning(
+                        "Run these from the repository root. "
+                        "<code>python -m verify_dont_trust</code> finds the package "
+                        "because it is in the current directory; from anywhere else "
+                        "you will get <code>No module named verify_dont_trust</code>. "
+                        "Nothing is installed system-wide, which is deliberate."
                     ),
                 ),
                 section(
@@ -822,6 +1243,7 @@ def _pages(derivation: WalletDerivation) -> list[Page]:
     return [
         home(derivation),
         start_here(derivation),
+        first_principles(derivation),
         dice_to_address(derivation),
         stage_page(
             "entropy",
@@ -889,8 +1311,9 @@ def _pages(derivation: WalletDerivation) -> list[Page]:
                 ("SHA256(public key)", address.sha256_digest.hex()),
             ],
             [
-                "<code>printf 'abc' | sha256sum</code> and compare with the NIST vector "
-                "<code>ba7816bf...</code>",
+                "<code>printf 'abc' | sha256sum</code> on Linux, or "
+                "<code>printf 'abc' | shasum -a 256</code> on macOS, and compare "
+                "with the NIST vector <code>ba7816bf...</code>",
                 "<code>python3 -c \"import hashlib; print(hashlib.sha256(b'abc').hexdigest())\"</code>",
                 "Derive the constants yourself: the first is <code>floor(frac(2**(1/3)) * 2**32)</code>",
                 "Run <code>python -m verify_dont_trust selftest</code>, which checks the NIST vectors "
@@ -926,8 +1349,10 @@ def _pages(derivation: WalletDerivation) -> list[Page]:
                 ("Mnemonic", derivation.mnemonic),
             ],
             [
-                "<code>sha256sum english.txt</code> against the digest above, but only "
-                "after you have satisfied yourself that SHA-256 is correct.",
+                "<code>sha256sum english.txt</code> on Linux, or "
+                "<code>shasum -a 256 english.txt</code> on macOS, against the "
+                "digest above, but only after you have satisfied yourself that "
+                "SHA-256 is correct.",
                 "<code>wc -l english.txt</code> should print 2048.",
                 "<code>sort -c english.txt</code> should be silent, confirming the order.",
                 "<code>cut -c1-4 english.txt | sort -u | wc -l</code> should also print 2048.",
@@ -1144,12 +1569,32 @@ def hardware_wallet(derivation: WalletDerivation) -> Page:
                     paragraph("Then compare, in this order:"),
                     ordered_list(
                         [
-                            "the master fingerprint",
-                            "the account xpub",
-                            "the first receiving address",
-                            "the second and third receiving addresses",
-                            "the first change address",
+                            'the master fingerprint, four bytes, shown by the device in its settings '
+                            '(<a href="bip32.html#values">where this comes from</a>)',
+                            'the account xpub for <code>m/84\'/0\'/0\'</code>, which the device exports '
+                            'as a long string beginning <code>zpub</code> '
+                            '(<a href="bip32.html#values">where this comes from</a>)',
+                            'the first receiving address, <code>m/84\'/0\'/0\'/0/0</code>, compared '
+                            'character by character on the device\'s own screen '
+                            '(<a href="segwit.html#values">how it is built</a>)',
+                            "the second and third receiving addresses, indexes 1 and 2 on the same chain",
+                            'the first change address, <code>m/84\'/0\'/0\'/1/0</code>, which is a '
+                            'different chain and is the one people forget',
                         ]
+                    ),
+                    paragraph(
+                        "Produce the same five values from the toolkit with:"
+                    ),
+                    render_plain_block(
+                        "python3 -m verify_dont_trust derive --dice-file rolls.txt --path \"m/84'/0'/0'/0/0\"\n"
+                        "python3 -m verify_dont_trust derive --dice-file rolls.txt --path \"m/84'/0'/0'/0/1\"\n"
+                        "python3 -m verify_dont_trust derive --dice-file rolls.txt --path \"m/84'/0'/0'/0/2\"\n"
+                        "python3 -m verify_dont_trust derive --dice-file rolls.txt --path \"m/84'/0'/0'/1/0\""
+                    ),
+                    note(
+                        "The master fingerprint and the account xpub are printed by "
+                        "every one of those commands, so the first is enough to "
+                        "check them."
                     ),
                     note(
                         "Compare the change address too. A wallet that agrees on "
@@ -1344,22 +1789,43 @@ def test_vectors(derivation: WalletDerivation) -> Page:
                     "The specifications",
                     citations(
                         [
-                            (SPECIFICATIONS[key][0], SPECIFICATIONS[key][1], note_text)
+                            (
+                                SPECIFICATIONS[key][0],
+                                SPECIFICATIONS[key][1],
+                                SPECIFICATIONS[key][2],
+                                note_text,
+                            )
                             for key, note_text in (
                                 ("fips180", "SHA-256 and SHA-512, including the million-byte example"),
-                                ("ripemd", "RIPEMD-160, whose vectors carry more weight than usual"),
+                                ("fips180page", "the publication record for the document above"),
+                                ("cavp", "NIST's validation programme for the SHA family"),
+                                ("ripemd", "RIPEMD-160 reference vectors"),
+                                ("rfc2104", "the definition of HMAC"),
+                                ("fips198", "NIST's version of HMAC"),
                                 ("rfc4231", "HMAC test cases 1 to 4, 6 and 7"),
-                                ("rfc7914", "PBKDF2-HMAC-SHA256, section 11"),
-                                ("rfc8018", "the PBKDF2 construction itself"),
+                                ("rfc8018", "the PBKDF2 construction"),
+                                ("rfc7914", "PBKDF2-HMAC-SHA256 vectors, section 11"),
                                 ("sec2", "the secp256k1 curve parameters"),
                                 ("bip39", "9 English vectors, 12, 18 and 24 words"),
                                 ("bip39words", "the 2048-word English list"),
                                 ("bip32", "4 seed vectors, 17 chains, 16 invalid keys"),
                                 ("bip84", "root, account and three bc1q addresses"),
+                                ("bip141", "witness programs"),
                                 ("bip173", "Bech32 strings and v0 addresses"),
                                 ("bip350", "Bech32m, and the v1+ addresses BIP173 got wrong"),
                             )
                         ]
+                    ),
+                    warning(
+                        "One of those is not like the others. Every source above "
+                        "is published by the body that defines the standard, "
+                        "except RIPEMD-160. Its formal specification is ISO/IEC "
+                        "10118-3, which is paywalled and cannot be linked here; "
+                        "the page listed is maintained by one of the algorithm's "
+                        "three authors at KU Leuven and is the reference "
+                        "everybody uses. That is a weaker provenance than a NIST "
+                        "publication, and it is worth knowing rather than "
+                        "assuming otherwise."
                     ),
                 ),
                 section(
@@ -1381,9 +1847,11 @@ def test_vectors(derivation: WalletDerivation) -> Page:
                         caption="SHA-256 of the document that was parsed",
                     ),
                     paragraph("Check one for yourself:"),
-                    render_plain_block(
+                    platform_commands(
                         "curl -sL https://raw.githubusercontent.com/bitcoin/bips/master/bip-0084.mediawiki \\\n"
-                        "  | sha256sum"
+                        "  | sha256sum",
+                        "curl -sL https://raw.githubusercontent.com/bitcoin/bips/master/bip-0084.mediawiki \\\n"
+                        "  | shasum -a 256",
                     ),
                     note(
                         "A mismatch does not necessarily mean tampering. These "
@@ -1408,9 +1876,11 @@ def test_vectors(derivation: WalletDerivation) -> Page:
                             ("In specification order", str(wordlist.is_sorted)),
                         ]
                     ),
-                    render_plain_block(
+                    platform_commands(
                         "curl -sL https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt \\\n"
-                        "  | sha256sum"
+                        "  | sha256sum",
+                        "curl -sL https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt \\\n"
+                        "  | shasum -a 256",
                     ),
                     note(
                         "That digest is only as trustworthy as the SHA-256 doing "
@@ -1476,17 +1946,203 @@ def toolkit(derivation: WalletDerivation) -> Page:
                 section(
                     "procedure",
                     "Procedure",
-                    ordered_list(
-                        [
-                            "Download the release and its manifest on a networked machine.",
-                            "Verify the manifest checksums and the signature.",
-                            "Copy the archive to removable media.",
-                            "Boot the air-gapped machine from a live image.",
-                            "Extract, then read the source before running it.",
-                            "Run <code>selftest</code> and confirm every check passes.",
-                            "Only then use it with your own dice.",
-                            "Wipe the machine, or never reconnect it.",
-                        ]
+                    paragraph(
+                        "Nine steps. Every command was run before being written "
+                        "down, and the output shown is what appeared. Each step "
+                        "links to the page that explains why it is there, so no "
+                        "step has to be taken on faith."
+                    ),
+                    note(
+                        "Notation: lines in a grey block are typed exactly as "
+                        "shown. Lines in a paler block below are what you should "
+                        "see back. Where Linux and macOS differ, both are given."
+                    ),
+
+                    _step(
+                        1,
+                        "Download the release, its manifest and its instructions",
+                        paragraph(
+                            "Three files, on any machine with a network. The "
+                            "manifest lists the expected digests; "
+                            "<code>VERIFYING.txt</code> repeats these steps so "
+                            "you have them offline."
+                        ),
+                        render_plain_block(
+                            "curl -LO https://github.com/orrery/verify-dont-trust/releases/latest/download/verify-dont-trust-0.1.0.tar.gz\n"
+                            "curl -LO https://github.com/orrery/verify-dont-trust/releases/latest/download/MANIFEST.sha256\n"
+                            "curl -LO https://github.com/orrery/verify-dont-trust/releases/latest/download/VERIFYING.txt"
+                        ),
+                        explained_at=("source", "Source Code", "what these archives contain"),
+                    ),
+
+                    _step(
+                        2,
+                        "Check the archive matches the manifest",
+                        paragraph(
+                            "This detects a file that changed on its way to you. "
+                            "It is a checksum, not a signature, so it proves "
+                            "nothing about who published it."
+                        ),
+                        render_plain_block("sha256sum -c MANIFEST.sha256"),
+                        paragraph("macOS has no <code>sha256sum</code>. Use:"),
+                        render_plain_block("shasum -a 256 -c MANIFEST.sha256"),
+                        render_output_block(
+                            "verify-dont-trust-0.1.0.tar.gz: OK\n"
+                            "verify-dont-trust-site-0.1.0.tar.gz: OK",
+                            caption="Anything other than OK: stop, and download again over a different network",
+                        ),
+                        explained_at=(
+                            "first-principles",
+                            "First Principles",
+                            "why a checksum catches accidents but not people",
+                            "checksum",
+                        ),
+                    ),
+
+                    _step(
+                        3,
+                        "Check who built it",
+                        paragraph(
+                            "The archives are built by a public GitHub Actions "
+                            "workflow, and GitHub records a signed statement of "
+                            "which repository and workflow produced them. If you "
+                            "have the GitHub CLI:"
+                        ),
+                        render_plain_block(
+                            "gh attestation verify verify-dont-trust-0.1.0.tar.gz \\\n"
+                            "  --repo orrery/verify-dont-trust"
+                        ),
+                        note(
+                            "No <code>gh</code> command? Install it from "
+                            "cli.github.com, or skip this step. Skipping is not "
+                            "fatal: step 6 does not depend on it. There is "
+                            "deliberately no PGP signature; the reasoning is in "
+                            "<code>VERIFYING.txt</code>."
+                        ),
+                    ),
+
+                    _step(
+                        4,
+                        "Copy the files to removable media",
+                        paragraph(
+                            "A USB stick. Copy all three files. From here on "
+                            "nothing needs a network, and the machine you use "
+                            "next should not have one."
+                        ),
+                        render_plain_block(
+                            "cp verify-dont-trust-0.1.0.tar.gz MANIFEST.sha256 VERIFYING.txt /path/to/usb/"
+                        ),
+                    ),
+
+                    _step(
+                        5,
+                        "Boot a machine with no network",
+                        paragraph(
+                            "A Linux live image is the usual choice: it runs from "
+                            "the USB stick, keeps nothing after you power it off, "
+                            "and starts from a known state rather than from "
+                            "whatever your laptop has accumulated. Physically "
+                            "disconnect the network cable and switch off Wi-Fi "
+                            "before continuing."
+                        ),
+                        paragraph(
+                            "Confirm Python is present and new enough. You need "
+                            "3.11 or later, and nothing else at all."
+                        ),
+                        render_plain_block("python3 --version"),
+                        explained_at=("start-here", "Start Here", "what the toolkit needs", "need"),
+                    ),
+
+                    _step(
+                        6,
+                        "Extract it, and read it before running it",
+                        paragraph(
+                            "51 files, small enough to actually read. Start with "
+                            "<code>sha256.py</code>: everything else depends on "
+                            "it being right."
+                        ),
+                        render_plain_block(
+                            "tar xzf verify-dont-trust-0.1.0.tar.gz\n"
+                            "cd verify-dont-trust-0.1.0\n"
+                            "ls"
+                        ),
+                        render_output_block(
+                            "build\nLICENSE\nREADME.md\ntests\nverify_dont_trust"
+                        ),
+                        explained_at=("source", "Source Code", "what each module does"),
+                    ),
+
+                    _step(
+                        7,
+                        "Check every stage against its specification",
+                        paragraph(
+                            "No virtual environment, no installation. The release "
+                            "runs from the directory you extracted it into."
+                        ),
+                        render_plain_block(
+                            "python3 -m unittest discover -s tests -t .\n"
+                            "python3 -m verify_dont_trust selftest"
+                        ),
+                        paragraph(
+                            "The tests take about a minute. Selftest prints a line "
+                            "per check. If anything reports FAIL, stop and do not "
+                            "use this build."
+                        ),
+                        note(
+                            "One check may be skipped rather than passed: the "
+                            "RIPEMD-160 comparison against your system's hashlib. "
+                            "That is expected on most current systems and is not "
+                            "a failure."
+                        ),
+                        explained_at=(
+                            "test-vectors",
+                            "Test Vectors",
+                            "which published documents these are checked against",
+                            "specifications",
+                        ),
+                    ),
+
+                    _step(
+                        8,
+                        "Roll your dice, and record them exactly",
+                        paragraph(
+                            "100 rolls for a 256-bit target. Write them into a "
+                            "plain text file as digits 1 to 6, with no spaces, no "
+                            "commas and no line breaks. Do not re-roll results "
+                            "that look insufficiently random."
+                        ),
+                        render_plain_block("nano rolls.txt"),
+                        explained_at=(
+                            "entropy",
+                            "Entropy",
+                            "why 100, and why you must not discard rolls",
+                        ),
+                    ),
+
+                    _step(
+                        9,
+                        "Derive, compare, and destroy the evidence",
+                        render_plain_block(
+                            "python3 -m verify_dont_trust derive --dice-file rolls.txt --show-intermediates"
+                        ),
+                        paragraph(
+                            "Write down the 24 words and the derivation path. "
+                            "Compare the address against a hardware wallet "
+                            "restored from the same words. Then power the machine "
+                            "off so the live image forgets everything, and destroy "
+                            "or wipe the USB stick."
+                        ),
+                        warning(
+                            "Do not pass dice or a mnemonic as a command-line "
+                            "argument. It is recorded in your shell history and, "
+                            "on many systems, visible to other users through "
+                            "<code>ps</code>. Use <code>--dice-file</code>."
+                        ),
+                        explained_at=(
+                            "hardware-wallet",
+                            "Hardware Wallet Verification",
+                            "what to compare, and what a match does not prove",
+                        ),
                     ),
                 ),
                 section(

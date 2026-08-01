@@ -63,3 +63,74 @@ jobs:
 
       - name: Build the release twice and compare
         run: python build/release.py --verify
+
+  quickstart:
+    # Runs the setup steps exactly as the Start Here page publishes them, from
+    # a clean checkout, on both Linux and macOS. Instructions that nothing
+    # executes are instructions that quietly stop working; this is what stops
+    # that happening.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Step 2, check the Python version
+        run: python3 --version
+
+      - name: Step 3, make a virtual environment
+        run: python3 -m venv .venv
+
+      - name: Step 4, confirm the environment is empty
+        run: |
+          . .venv/bin/activate
+          pip list
+
+      - name: Step 5, run the tests
+        run: |
+          . .venv/bin/activate
+          python -m unittest discover -s tests -t .
+
+      - name: Step 6, check every stage against its specification
+        run: |
+          . .venv/bin/activate
+          python -m verify_dont_trust selftest
+
+      - name: Step 7, rebuild the site
+        run: |
+          . .venv/bin/activate
+          python build/site.py
+
+      - name: The documented failure mode still fails as documented
+        # Start Here warns that these commands must be run from the repository
+        # root. If that stopped being true the warning would be misleading, so
+        # it is checked rather than asserted.
+        run: |
+          . "$GITHUB_WORKSPACE/.venv/bin/activate"
+          cd "$RUNNER_TEMP"
+          if python -m verify_dont_trust selftest 2>/dev/null; then
+            echo "Expected failure outside the repository root, but it succeeded."
+            exit 1
+          fi
+          echo "Correctly fails outside the repository root, as documented."
+
+      - name: The offline release flow, end to end
+        run: |
+          . .venv/bin/activate
+          python build/release.py
+          cd release
+          if command -v sha256sum >/dev/null; then
+            sha256sum -c MANIFEST.sha256
+          else
+            shasum -a 256 -c MANIFEST.sha256
+          fi
+          mkdir -p "$RUNNER_TEMP/offline"
+          tar xzf verify-dont-trust-0.1.0.tar.gz -C "$RUNNER_TEMP/offline"
+          cd "$RUNNER_TEMP/offline/verify-dont-trust-0.1.0"
+          python3 -m verify_dont_trust selftest

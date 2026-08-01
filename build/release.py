@@ -132,43 +132,117 @@ VERIFYING_TEXT = """\
 Verifying this release
 ======================
 
-Nothing below asks you to trust the person who published these files.
+Nothing below asks you to trust the person who published these files. Every
+step says exactly what to type and what you should see.
 
-1. Check the archives against the manifest.
+Throughout: lines you type start at the left margin. Everything is run from the
+directory you downloaded the files into.
 
-     sha256sum -c MANIFEST.sha256
 
-   If your system has no sha256sum, use shasum -a 256 -c MANIFEST.sha256.
+1. Check the archives against the manifest
+------------------------------------------
 
-2. Check the signature on the manifest, if one is published.
+On Linux:
 
-     gpg --verify MANIFEST.sha256.asc MANIFEST.sha256
+    sha256sum -c MANIFEST.sha256
 
-   A signature proves who published the manifest. It does not prove the code
-   is correct, and it does not prove the signer is honest. It only means the
-   files did not change in transit.
+On macOS, which has no sha256sum:
 
-3. Rebuild and compare. This is the check that does not depend on us at all.
+    shasum -a 256 -c MANIFEST.sha256
 
-     tar xzf verify-dont-trust-{version}.tar.gz
-     cd verify-dont-trust-{version}
-     python build/release.py --verify
+You should see, for each archive:
 
-   The build is deterministic: sorted entries, fixed timestamps, zeroed
-   ownership, normalised modes, and gzip pinned to mtime 0. Two builds of the
-   same source tree produce byte-identical archives. If your rebuild gives the
-   digests in MANIFEST.sha256, the published archive contains exactly the
-   source you are reading.
+    verify-dont-trust-{version}.tar.gz: OK
+    verify-dont-trust-site-{version}.tar.gz: OK
 
-4. Check the code against the specifications, not against us.
+Anything other than OK means the file you have is not the file that was
+published. Stop, and download it again over a different network.
 
-     python -m unittest discover -s tests -t .
-     python -m verify_dont_trust selftest
+This proves the file did not change on its way to you. It proves nothing about
+whether the code is correct. Step 4 is where you check that.
 
-   Both run entirely offline and use only the standard library.
 
-5. Then, and only then, use it with your own entropy, on a machine that is
-   disconnected from every network.
+2. Check who built it
+---------------------
+
+These archives are built by a GitHub Actions workflow, and GitHub records a
+signed statement of which repository and which workflow produced them. Check
+it with the GitHub CLI:
+
+    gh attestation verify verify-dont-trust-{version}.tar.gz \\
+      --repo orrery/verify-dont-trust
+
+If you do not have the gh command, install it from https://cli.github.com or
+skip this step. Skipping it is not fatal: step 3 does not depend on it.
+
+There is no PGP signature. Some projects publish one; this one does not,
+because a PGP key is only as good as your ability to confirm it is the right
+key, and that confirmation usually reduces to trusting the same website that
+served you the key. The attestation above is checked against GitHub's
+transparency log rather than against a key you were handed. If that reasoning
+does not satisfy you, step 3 is the one that does not require trusting anybody.
+
+
+3. Rebuild it and compare
+-------------------------
+
+This is the check that depends on nobody. The build is deterministic, so
+building the same source twice gives byte-identical archives.
+
+    tar xzf verify-dont-trust-{version}.tar.gz
+    cd verify-dont-trust-{version}
+    python3 build/release.py --verify
+
+You should see:
+
+    Reproducible: two builds produced byte-identical archives.
+
+Then compare what you built against what you downloaded:
+
+    sha256sum release/verify-dont-trust-{version}.tar.gz
+
+on Linux, or:
+
+    shasum -a 256 release/verify-dont-trust-{version}.tar.gz
+
+on macOS. The digest should match the line in MANIFEST.sha256 you checked in
+step 1. If it does, the archive you downloaded contains exactly the source you
+are now reading, and no signature was needed to establish it.
+
+
+4. Check the code against the specifications
+--------------------------------------------
+
+Still inside the extracted directory:
+
+    python3 -m unittest discover -s tests -t .
+    python3 -m verify_dont_trust selftest
+
+The first takes about a minute. The second prints a line per check and ends
+with a count. Both run entirely offline and use only the standard library, so
+there is nothing to install and nothing to configure.
+
+If selftest reports any FAIL, do not use this build.
+
+One check may be skipped rather than passed: the RIPEMD-160 comparison against
+your system's hashlib. OpenSSL 3.x moves RIPEMD-160 to a legacy provider that
+is often not loaded, so the comparison is simply unavailable on many machines.
+That is expected. The published reference vectors still run and still pass.
+
+
+5. Only then, use it with your own entropy
+-------------------------------------------
+
+On a machine that is disconnected from every network:
+
+    python3 -m verify_dont_trust derive --dice-file rolls.txt --show-intermediates
+
+where rolls.txt contains your 100 dice rolls as digits 1 to 6, with no spaces,
+no commas and no line breaks.
+
+Passing rolls on the command line instead would record them in your shell
+history and, on many systems, make them visible to other users through ps.
+
 
 What none of this proves
 ------------------------

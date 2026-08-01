@@ -38,6 +38,7 @@ ALLOWED_LINK_HOSTS = (
     "github.com",
     "raw.githubusercontent.com",
     "csrc.nist.gov",
+    "nvlpubs.nist.gov",
     "www.rfc-editor.org",
     "www.secg.org",
     "homes.esat.kuleuven.be",
@@ -150,6 +151,24 @@ def check_no_dashes_as_punctuation(page: str, text: str, report: CheckReport) ->
             report.fail(page, f"contains {count} {description}(s); use ordinary punctuation")
 
 
+def check_instructions_are_platform_explicit(
+    page: str, text: str, report: CheckReport
+) -> None:
+    """An instruction must not silently assume which system the reader is on.
+
+    ``sha256sum`` does not exist on macOS, and a reader who hits "command not
+    found" has no way to tell whether the instruction was wrong or only their
+    platform was. Any page telling someone to run it must also give the
+    ``shasum`` form.
+    """
+    if "sha256sum" in text and "shasum" not in text:
+        report.fail(
+            page,
+            "tells the reader to run sha256sum without giving the macOS "
+            "shasum equivalent",
+        )
+
+
 def check_code_blocks_are_copyable(page: str, text: str, report: CheckReport) -> None:
     """Copy-paste fidelity: nothing in a code block may be typographically
     'improved' into something that will not run when pasted."""
@@ -253,6 +272,32 @@ def check_no_orphan_pages(pages: dict[str, str], report: CheckReport) -> None:
             report.fail(name, "is reachable only from the navigation; nothing links to it")
 
 
+ANCHOR_LINK = re.compile(r'href="([a-z0-9-]+\.html)#([^"]+)"')
+LOCAL_ANCHOR = re.compile(r'href="#([^"]+)"')
+ELEMENT_ID = re.compile(r'id="([^"]+)"')
+
+
+def check_anchors_resolve(pages: dict[str, str], report: CheckReport) -> None:
+    """Every cross-reference must land somewhere that exists.
+
+    Procedure steps link to the sections that explain them. A link to a section
+    that has been renamed does not error, it silently drops the reader at the
+    top of the page, which looks like the explanation is missing.
+    """
+    identifiers = {name: set(ELEMENT_ID.findall(text)) for name, text in pages.items()}
+
+    for name, text in pages.items():
+        for target, anchor in ANCHOR_LINK.findall(text):
+            if target not in pages:
+                report.fail(name, f"links to {target}, which was not built")
+            elif anchor not in identifiers[target]:
+                report.fail(name, f"links to {target}#{anchor}, which has no such id")
+
+        for anchor in LOCAL_ANCHOR.findall(text):
+            if anchor not in identifiers[name]:
+                report.fail(name, f"links to #{anchor}, which has no such id")
+
+
 def check_directory(
     output_directory: Path, known_values: set[str], report: CheckReport | None = None
 ) -> CheckReport:
@@ -266,6 +311,7 @@ def check_directory(
 
     contents = {path.name: path.read_text(encoding="utf-8") for path in pages}
     check_no_orphan_pages(contents, report)
+    check_anchors_resolve(contents, report)
 
     for path in pages:
         text = contents[path.name]
@@ -275,6 +321,7 @@ def check_directory(
         check_no_input_elements(page, text, report)
         check_no_remote_resources(page, text, report)
         check_no_dashes_as_punctuation(page, text, report)
+        check_instructions_are_platform_explicit(page, text, report)
         check_code_blocks_are_copyable(page, text, report)
         check_values_are_traced(page, text, known_values, report)
 

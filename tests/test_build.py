@@ -275,7 +275,7 @@ class CitationTests(unittest.TestCase):
         from build.check import ALLOWED_LINK_HOSTS
         from build.content import SPECIFICATIONS
 
-        for key, (title, url) in SPECIFICATIONS.items():
+        for key, (title, url, _publisher) in SPECIFICATIONS.items():
             host = url.split("//", 1)[1].split("/", 1)[0]
             with self.subTest(key=key):
                 self.assertIn(host, ALLOWED_LINK_HOSTS, f"{title} cites {host}")
@@ -283,9 +283,28 @@ class CitationTests(unittest.TestCase):
     def test_every_citation_is_https(self) -> None:
         from build.content import SPECIFICATIONS
 
-        for key, (_, url) in SPECIFICATIONS.items():
+        for key, (_, url, _publisher) in SPECIFICATIONS.items():
             with self.subTest(key=key):
                 self.assertTrue(url.startswith("https://"), url)
+
+    def test_every_citation_names_who_published_it(self) -> None:
+        """A reader weighing a test vector needs to know whether it came from a
+        standards body or from somebody's university homepage. Both are citable;
+        they are not equivalent."""
+        from build.content import SPECIFICATIONS
+
+        for key, (_, _, publisher) in SPECIFICATIONS.items():
+            with self.subTest(key=key):
+                self.assertTrue(publisher.strip(), f"{key} names no publisher")
+
+    def test_the_one_non_standards_body_source_is_flagged(self) -> None:
+        """RIPEMD-160's formal standard is ISO/IEC 10118-3, which is paywalled,
+        so the cited page is maintained by one of the authors. That is weaker
+        provenance than the rest and the site must not imply otherwise."""
+        from build.content import SPECIFICATIONS
+
+        _, _, publisher = SPECIFICATIONS["ripemd"]
+        self.assertIn("Not a standards body", publisher)
 
     def test_every_referenced_specification_exists(self) -> None:
         from build.content import SOURCES_BY_PAGE, SPECIFICATIONS

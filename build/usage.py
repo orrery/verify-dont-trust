@@ -353,7 +353,72 @@ print("digest match", check.digest_matches)
     ),
 )
 
+FIRST_PRINCIPLES = (
+    Example(
+        "A hash is deterministic: the same input always gives the same output",
+        """
+from verify_dont_trust.sha256 import sha256_hex
+
+print(sha256_hex(b"hello"))
+print(sha256_hex(b"hello"))
+print("same:", sha256_hex(b"hello") == sha256_hex(b"hello"))
+""",
+    ),
+    Example(
+        "The output is always 32 bytes, however much you put in",
+        """
+from verify_dont_trust.sha256 import sha256
+
+for message in (b"", b"a", b"a longer message", b"x" * 10000):
+    print(f"{len(message):>6} bytes in -> {len(sha256(message))} bytes out")
+""",
+    ),
+    Example(
+        "Change one bit and roughly half the output bits change",
+        """
+from verify_dont_trust.sha256 import sha256, sha256_hex
+
+first = sha256(b"abc")
+second = sha256(b"abd")          # one letter later in the alphabet
+
+print("abc ->", sha256_hex(b"abc"))
+print("abd ->", sha256_hex(b"abd"))
+
+differing = sum(bin(a ^ b).count("1") for a, b in zip(first, second))
+print(f"bits different: {differing} of 256")
+""",
+    ),
+    Example(
+        "How big 2**128 actually is",
+        """
+possibilities = 2 ** 128
+print(f"{possibilities:,}")
+print(f"digits: {len(str(possibilities))}")
+
+# A billion machines, each trying a billion keys every second.
+per_second = 1_000_000_000 * 1_000_000_000
+seconds = possibilities // per_second
+print(f"years to try them all: {seconds // (365 * 24 * 3600):,}")
+""",
+    ),
+    Example(
+        "A private key is just a number, and the public key comes from it",
+        """
+from verify_dont_trust.secp256k1 import encode_compressed, public_key_from_private
+
+private_key = 12345          # absurdly small, for illustration only
+point = public_key_from_private(private_key)
+
+print("private key (a number):", private_key)
+print("public key  (a point) :", encode_compressed(point).hex())
+print("going back the other way is the problem nobody can solve")
+""",
+    ),
+)
+
+
 BY_PAGE: dict[str, tuple[Example, ...]] = {
+    "first-principles": FIRST_PRINCIPLES,
     "entropy": ENTROPY,
     "sha256": SHA256,
     "bip39": BIP39,

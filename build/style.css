@@ -481,6 +481,52 @@ html:not(.has-script) button.copy { display: none; }
   color: var(--ink-soft);
 }
 
+/* ------------------------------------------------------------------ steps */
+
+.step {
+  margin: 1.75rem 0;
+  padding-left: 1.1rem;
+  border-left: 2px solid var(--rule);
+  scroll-margin-top: calc(var(--banner-height) + 1.5rem);
+}
+
+.step-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0 0 0.6rem;
+  font-family: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.step-number {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--page);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.step-explained {
+  margin: 0.6rem 0 0;
+  padding: 0.4rem 0.65rem;
+  background: var(--accent-soft);
+  border-left: 2px solid var(--accent);
+  font-size: 0.86rem;
+  max-width: none;
+}
+
 /* -------------------------------------------------------------- citations */
 
 .citations {
@@ -503,6 +549,13 @@ html:not(.has-script) button.copy { display: none; }
 
 /* The URL is shown as well as linked, so it survives printing and copying,
    and so a reader can see where a link goes before following it. */
+.citation-publisher {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
 .citation-url {
   display: block;
   margin-top: 0.15rem;

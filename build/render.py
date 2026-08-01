@@ -27,6 +27,11 @@ from dataclasses import dataclass, field
 SITE_TITLE = "Verify, Don't Trust"
 SITE_TAGLINE = "Prove, from first principles, that your dice became your address."
 
+# The site asks readers to check the source rather than believe the pages.
+# That is an empty request unless the source is one click away, so the repo
+# is linked from the footer of every page as well as from Source Code.
+REPOSITORY_URL = "https://github.com/orrery/verify-dont-trust"
+
 # The banner is split so that a narrow screen can drop the reassurance and keep
 # the instruction. The middle sentence describes what the site does not do; the
 # last one tells the reader what not to do. If only one fits, it is the last.
@@ -106,6 +111,7 @@ class NavigationItem:
 NAVIGATION = (
     NavigationItem("index", "Home", "Start"),
     NavigationItem("start-here", "Start Here", "Start"),
+    NavigationItem("first-principles", "First Principles", "Start"),
     NavigationItem("dice-to-address", "From Dice to Address", "Start"),
     NavigationItem("entropy", "Entropy", "Stages"),
     NavigationItem("sha256", "SHA-256", "Stages"),
@@ -207,6 +213,11 @@ This page computes nothing. Every value on it was produced by
 baked into static HTML. Reproduce it yourself:
 </p>
 <pre class="code-text footer-command"><code>{html.escape(reproduce)}</code></pre>
+<p class="repository">
+Source: <a href="{REPOSITORY_URL}" rel="noreferrer">{REPOSITORY_URL}</a><br>
+Read it, run the tests, rebuild this site, and compare. Every page here is
+output of that repository.
+</p>
 <p class="licence">
 Code MIT. Prose CC BY-SA 4.0. No analytics, no cookies, no third-party
 requests, no input fields.
@@ -300,7 +311,12 @@ def related(items: list[tuple[str, str, str]]) -> str:
 def citations(items: list[tuple[str, str, str]]) -> str:
     """Links to the documents a page's values come from.
 
-    Each entry is (title, url, note). The URL is shown as well as linked, so it
+    Each entry is (title, url, publisher, note). Naming the publisher matters
+    as much as the link: "NIST" and "one of the authors' university pages" are
+    both citable, and a reader deciding how much weight to give a vector needs
+    to know which one they are looking at.
+
+    The URL is shown as well as linked, so it
     survives printing, copying and a reader who does not want to click. Every
     host here is on the allow-list in ``check.py``; nothing is ever fetched from
     them, because the page loads no remote resources at all.
@@ -311,11 +327,12 @@ def citations(items: list[tuple[str, str, str]]) -> str:
     """
     rows = "".join(
         f'<li><span class="citation-title">{html.escape(title)}</span>'
+        f'<span class="citation-publisher">{html.escape(publisher)}</span>'
         f'<a class="citation-url" href="{html.escape(url)}" rel="noreferrer">'
         f"{html.escape(url)}</a>"
         + (f'<span class="citation-note">{note}</span>' if note else "")
         + "</li>"
-        for title, url, note in items
+        for title, url, publisher, note in items
     )
     return f'<ul class="citations">{rows}</ul>'
 

@@ -57,6 +57,38 @@ there. The per-page `Content-Security-Policy` in each document's `<meta>` still
 is, which is what stops the page fetching anything. If you host it yourself,
 apply those headers.
 
+## Getting started
+
+Every step below was run from an empty directory before being written down, and
+the `quickstart` CI job runs exactly these commands on Linux and macOS on every
+push, so they cannot quietly stop working.
+
+```
+git clone https://github.com/orrery/verify-dont-trust.git
+cd verify-dont-trust
+
+python3 --version                 # 3.11 or later
+python3 -m venv .venv             # installs nothing; there are no dependencies
+. .venv/bin/activate              # Windows: .venv\Scripts\activate
+
+pip list                          # should show pip and nothing else
+
+python -m unittest discover -s tests -t .   # ~1 minute
+python -m verify_dont_trust selftest
+python build/site.py                        # rebuilds the site into dist/
+```
+
+Run these from the repository root. `python -m verify_dont_trust` finds the
+package because it is in the current directory; from anywhere else you get
+`No module named verify_dont_trust`. Nothing is installed system-wide, which is
+deliberate.
+
+The virtual environment is optional, since the project has no dependencies. It
+is worth making anyway: it pins which interpreter you are using. On Debian and
+Ubuntu `python3 -m venv` may first need `apt install python3-venv`, which is the
+only package this project will ever ask you to install, and only to create the
+empty environment.
+
 ## Requirements
 
 Python 3.11 or later. Nothing else: no `pip install`, no `node_modules`, no
