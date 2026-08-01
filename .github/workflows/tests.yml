@@ -120,6 +120,34 @@ jobs:
           fi
           echo "Correctly fails outside the repository root, as documented."
 
+      - name: The published download-and-verify steps, exactly as documented
+        # Follows the Offline Toolkit procedure against the real release.
+        # Step 2 once reported FAILED here because step 1 downloaded only one
+        # of the two archives the manifest covers, which is the sort of thing
+        # that is invisible until somebody actually does it.
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          mkdir -p reader && cd reader
+          base=https://github.com/orrery/verify-dont-trust/releases/latest/download
+          if ! curl -sfLO "$base/MANIFEST.sha256"; then
+            echo "No published release yet; skipping."
+            exit 0
+          fi
+          curl -sfLO "$base/verify-dont-trust-0.1.0.tar.gz"
+          curl -sfLO "$base/verify-dont-trust-site-0.1.0.tar.gz"
+          curl -sfLO "$base/VERIFYING.txt"
+          # Both forms, because this job runs on macOS too, which is exactly
+          # the assumption the pages were audited for.
+          if command -v sha256sum >/dev/null; then
+            sha256sum -c MANIFEST.sha256
+          else
+            shasum -a 256 -c MANIFEST.sha256
+          fi
+          tar xzf verify-dont-trust-0.1.0.tar.gz
+          cd verify-dont-trust-0.1.0
+          python3 -m verify_dont_trust selftest
+
       - name: The offline release flow, end to end
         run: |
           . .venv/bin/activate

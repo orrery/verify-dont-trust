@@ -142,6 +142,9 @@ directory you downloaded the files into.
 1. Check the archives against the manifest
 ------------------------------------------
 
+The manifest covers both archives, the toolkit and the website. Download both,
+or this step reports a failure for the one you are missing.
+
 On Linux:
 
     sha256sum -c MANIFEST.sha256
@@ -171,6 +174,11 @@ it with the GitHub CLI:
 
     gh attestation verify verify-dont-trust-{version}.tar.gz \\
       --repo orrery/verify-dont-trust
+
+You should see "Verification succeeded!" and an exit code of 0. A file that was
+not attested exits non-zero with an HTTP 404. Note that gh prints nothing at
+all when its output is piped rather than shown in a terminal, so check the exit
+code if you see no message.
 
 If you do not have the gh command, install it from https://cli.github.com or
 skip this step. Skipping it is not fatal: step 3 does not depend on it.

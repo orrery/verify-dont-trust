@@ -1962,15 +1962,24 @@ def toolkit(derivation: WalletDerivation) -> Page:
                         1,
                         "Download the release, its manifest and its instructions",
                         paragraph(
-                            "Three files, on any machine with a network. The "
-                            "manifest lists the expected digests; "
-                            "<code>VERIFYING.txt</code> repeats these steps so "
-                            "you have them offline."
+                            "Four files, on any machine with a network. Download "
+                            "<strong>both</strong> archives: the manifest lists "
+                            "digests for both, and checking it with one missing "
+                            "reports a failure for the file you do not have."
                         ),
                         render_plain_block(
-                            "curl -LO https://github.com/orrery/verify-dont-trust/releases/latest/download/verify-dont-trust-0.1.0.tar.gz\n"
-                            "curl -LO https://github.com/orrery/verify-dont-trust/releases/latest/download/MANIFEST.sha256\n"
-                            "curl -LO https://github.com/orrery/verify-dont-trust/releases/latest/download/VERIFYING.txt"
+                            "base=https://github.com/orrery/verify-dont-trust/releases/latest/download\n"
+                            "\n"
+                            "curl -LO $base/verify-dont-trust-0.1.0.tar.gz\n"
+                            "curl -LO $base/verify-dont-trust-site-0.1.0.tar.gz\n"
+                            "curl -LO $base/MANIFEST.sha256\n"
+                            "curl -LO $base/VERIFYING.txt"
+                        ),
+                        note(
+                            "The second archive is this website. On a machine with "
+                            "no network you cannot read these pages, so take them "
+                            "with you: extract it and open "
+                            "<code>index.html</code> in a browser."
                         ),
                         explained_at=("source", "Source Code", "what these archives contain"),
                     ),
