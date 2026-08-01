@@ -369,6 +369,19 @@ figure.code {
 
 .code-caption { padding-right: 4.75rem; }
 
+.code-save {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--accent);
+}
+
+.code-save code { font-size: inherit; background: none; padding: 0; }
+
+/* An excerpt cannot be saved and run, and must not look as though it can. */
+.code-save.excerpt-warning { color: var(--warn); }
+
+figure.complete-file { border-left: 2px solid var(--accent); }
+
 .code-body { display: flex; overflow-x: auto; }
 
 pre {

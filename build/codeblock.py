@@ -129,7 +129,14 @@ def read_excerpt(relative_path: str, region: str | None = None) -> CodeExcerpt:
 def render_code_block(
     excerpt: CodeExcerpt, caption: str = "", language: str = "python"
 ) -> str:
-    """Render an excerpt as a copyable, highlighted block."""
+    """Render source as a copyable, highlighted block.
+
+    A block holding a complete file carries ``data-source-path``, naming where
+    the reader should save it. That attribute is not decoration: it is what
+    lets build/paste_check.py harvest every file off the rendered pages,
+    rebuild the package from the website's own text, and run the test vectors
+    against it. If the site is missing a line, that reconstruction fails.
+    """
     body = highlight_python(excerpt.text) if language == "python" else html.escape(excerpt.text)
     numbers = "\n".join(
         str(number) for number in range(excerpt.first_line, excerpt.last_line + 1)
@@ -137,9 +144,23 @@ def render_code_block(
 
     caption_html = f'<p class="code-caption">{html.escape(caption)}</p>' if caption else ""
 
-    return f"""<figure class="code">
+    # A whole file can be saved and used. A region cannot: it starts mid-file
+    # and refers to names defined above it.
+    complete = excerpt.region is None
+    figure_class = "code complete-file" if complete else "code excerpt"
+    source_attribute = (
+        f' data-source-path="{html.escape(excerpt.relative_path)}"' if complete else ""
+    )
+    save_as = (
+        f'<span class="code-save">save as <code>{html.escape(excerpt.relative_path)}</code></span>'
+        if complete
+        else '<span class="code-save excerpt-warning">excerpt, not a complete file</span>'
+    )
+
+    return f"""<figure class="{figure_class}"{source_attribute}>
 {caption_html}<div class="code-head">
 <span class="code-source">{html.escape(excerpt.label)}</span>
+{save_as}
 <span class="code-digest" title="SHA-256 of the whole file">sha256 {excerpt.file_sha256[:16]}...</span>
 </div>
 <div class="code-body">

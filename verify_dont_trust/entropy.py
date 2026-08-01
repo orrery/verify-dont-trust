@@ -169,7 +169,8 @@ class DiceEntropy:
 
     Every field is here so it can be shown and re-checked by hand. In
     particular ``ascii_bytes`` is exactly what went into the hash: if you want
-    to reproduce ``entropy_bytes`` with ``sha256sum``, that is the input.
+    to reproduce ``entropy_bytes`` with ``sha256sum`` on Linux, or ``shasum
+    -a 256`` on macOS, that is the input.
     """
 
     rolls: str

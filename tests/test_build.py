@@ -324,6 +324,46 @@ class PasteCheckTests(unittest.TestCase):
                 self.assertFalse(example.source.lstrip().startswith("$"))
 
 
+class SiteIsSelfSufficientTests(unittest.TestCase):
+    """The site claims a reader can copy the code off these pages and have a
+    working toolkit, without downloading anything. That claim is either checked
+    or it is decoration."""
+
+    def test_every_package_file_is_published(self) -> None:
+        from pathlib import Path as _Path
+
+        from build.content import PACKAGE_FILES
+
+        published = {path for path, _ in PACKAGE_FILES}
+        on_disk = {
+            p.relative_to(_Path(".")).as_posix()
+            for p in _Path("verify_dont_trust").rglob("*.py")
+        }
+        missing = on_disk - published
+        self.assertEqual(
+            missing,
+            set(),
+            f"these modules exist but are not published on the site: {sorted(missing)}",
+        )
+
+    def test_complete_files_declare_where_to_save_them(self) -> None:
+        from build.codeblock import read_excerpt, render_code_block
+
+        whole = render_code_block(read_excerpt("verify_dont_trust/hashes.py"))
+        self.assertIn('data-source-path="verify_dont_trust/hashes.py"', whole)
+        self.assertIn("complete-file", whole)
+        self.assertIn("save as", whole)
+
+    def test_excerpts_say_they_are_excerpts(self) -> None:
+        """An extract refers to names defined above it and cannot be run, so it
+        must not be presented as though it can."""
+        from build.codeblock import read_excerpt, render_code_block
+
+        part = render_code_block(read_excerpt("verify_dont_trust/sha256.py", "padding"))
+        self.assertNotIn("data-source-path", part)
+        self.assertIn("excerpt, not a complete file", part)
+
+
 class CitationTests(unittest.TestCase):
     """The site tells readers to check its sources, so the sources have to be
     reachable and have to survive the build's own link policy.

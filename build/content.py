@@ -1281,7 +1281,20 @@ def stage_page(
                     "Explanation",
                     *[paragraph(text) for text in explanation],
                 ),
-                section("source", "Source", code(path, region)),
+                section(
+                    "source",
+                    "Source",
+                    paragraph(
+                        "The complete file, not an extract. Save it at the path "
+                        "shown and it works; an extract would refer to names "
+                        "defined further up the file and fail the moment you ran "
+                        'it. <a href="source.html">Source Code</a> lists every '
+                        "file the package needs, and the build reconstructs the "
+                        "whole package from these pages and runs the test vectors "
+                        "against it, so nothing can be missing."
+                    ),
+                    code(path, None),
+                ),
                 usage_section(slug),
                 section(
                     "values",
@@ -2277,51 +2290,124 @@ def toolkit(derivation: WalletDerivation) -> Page:
     )
 
 
+# Every file the package is made of, in dependency order so that reading them
+# top to bottom never refers forward. This list is checked against the
+# directory on disk, so a new module cannot be added without appearing here.
+PACKAGE_FILES = (
+    ("verify_dont_trust/__init__.py", "Marks the directory as a package. Empty."),
+    ("verify_dont_trust/roots.py", "Exact integer roots of primes, for deriving constants"),
+    ("verify_dont_trust/sha256.py", "SHA-256, from FIPS 180-4"),
+    ("verify_dont_trust/sha512.py", "SHA-512, from FIPS 180-4"),
+    ("verify_dont_trust/ripemd160.py", "RIPEMD-160, from the reference paper"),
+    ("verify_dont_trust/hmac.py", "HMAC, from RFC 2104"),
+    ("verify_dont_trust/pbkdf2.py", "PBKDF2, from RFC 8018"),
+    ("verify_dont_trust/hashes.py", "double-SHA256 and HASH160"),
+    ("verify_dont_trust/entropy.py", "Dice validation, encoding and entropy accounting"),
+    ("verify_dont_trust/bip39.py", "Mnemonic encoding and seed derivation"),
+    ("verify_dont_trust/secp256k1.py", "Elliptic curve arithmetic"),
+    ("verify_dont_trust/base58.py", "Base58 and Base58Check"),
+    ("verify_dont_trust/bip32.py", "Hierarchical deterministic keys"),
+    ("verify_dont_trust/bech32.py", "Bech32 and Bech32m"),
+    ("verify_dont_trust/segwit.py", "Witness programs and addresses"),
+    ("verify_dont_trust/pipeline.py", "The whole chain, with every intermediate value"),
+    ("verify_dont_trust/vectors/__init__.py", "Loads the published test vector files"),
+    ("verify_dont_trust/cli.py", "The offline command-line tool"),
+    ("verify_dont_trust/__main__.py", "Entry point for python -m verify_dont_trust"),
+)
+
+
 def source(derivation: WalletDerivation) -> Page:
-    modules = [
-        ("entropy.py", "Dice validation, encoding and entropy accounting"),
-        ("roots.py", "Exact integer roots of primes, for deriving constants"),
-        ("sha256.py", "SHA-256 from FIPS 180-4"),
-        ("sha512.py", "SHA-512 from FIPS 180-4"),
-        ("ripemd160.py", "RIPEMD-160 from the reference paper"),
-        ("hmac.py", "HMAC from RFC 2104"),
-        ("pbkdf2.py", "PBKDF2 from RFC 8018"),
-        ("hashes.py", "double-SHA256 and HASH160"),
-        ("bip39.py", "Mnemonic encoding and seed derivation"),
-        ("secp256k1.py", "Elliptic curve arithmetic"),
-        ("base58.py", "Base58 and Base58Check"),
-        ("bip32.py", "Hierarchical deterministic keys"),
-        ("bech32.py", "Bech32 and Bech32m"),
-        ("segwit.py", "Witness programs and addresses"),
-        ("pipeline.py", "The whole chain, with every intermediate value"),
-        ("cli.py", "The offline command-line tool"),
-    ]
+    """Every file, in full, so the package can be rebuilt from this page alone."""
+    file_blocks = []
+    for path, description in PACKAGE_FILES:
+        file_blocks.append(
+            section(
+                "file-" + path.split("/")[-1].replace(".", "-"),
+                path,
+                paragraph(description + "."),
+                code(path, None),
+            )
+        )
 
     return Page(
         slug="source",
         title="Source Code",
-        summary="Every module, what it is for, and the one script this site ships.",
+        summary=(
+            "Every file the package is made of, complete and in full. Copy them "
+            "off this page and you have the toolkit, with nothing downloaded."
+        ),
         body="\n".join(
             [
                 paragraph(
-                    "Each module implements one specification, exposes its "
-                    "intermediate values, validates its inputs, and is checked "
-                    "against published test vectors. Where a standard-library "
-                    "function is used for comparison it appears only in the tests "
-                    "and is labelled as an independent comparison, never as the "
-                    "primary implementation."
+                    "This page is not a summary or a selection. It is the entire "
+                    "package, file by file, each one complete and labelled with "
+                    "the path to save it at. If you copy all of them into the "
+                    "layout shown below, you have a working copy of the toolkit "
+                    "without having downloaded anything or trusted an archive."
                 ),
-                value_table(
-                    [(name, description) for name, description in modules],
-                    caption="verify_dont_trust/",
+                warning(
+                    "That is the point of showing them here rather than only "
+                    "linking a repository. A reader who has to fetch code before "
+                    "they can read it is being asked to trust the fetch. "
+                    "Everything needed is on this page."
                 ),
+                section(
+                    "layout",
+                    "Where the files go",
+                    paragraph(
+                        "Make a directory, put the files in it with exactly these "
+                        "names, and run the tool from the directory that contains "
+                        "it."
+                    ),
+                    render_plain_block(
+                        "somewhere/\n"
+                        "  verify_dont_trust/\n"
+                        "    __init__.py\n"
+                        "    roots.py\n"
+                        "    sha256.py\n"
+                        "    ... one file per section below ...\n"
+                        "    wordlist/\n"
+                        "      english.txt\n"
+                        "    vectors/\n"
+                        "      __init__.py\n"
+                        "      *.json"
+                    ),
+                    paragraph(
+                        "Then, from <code>somewhere/</code>:"
+                    ),
+                    render_plain_block("python3 -m verify_dont_trust selftest"),
+                    note(
+                        "Two directories hold data rather than code: "
+                        "<code>wordlist/english.txt</code> is the official BIP39 "
+                        "word list, and <code>vectors/</code> holds the published "
+                        'test vectors. Both are linked from '
+                        '<a href="test-vectors.html#specifications">Test Vectors</a> '
+                        "with the digests to check them against, because a word "
+                        "list is too long to sensibly paste and too important to "
+                        "retype."
+                    ),
+                ),
+                section(
+                    "verified",
+                    "This page is checked, not asserted",
+                    paragraph(
+                        "On every build, the code blocks below are harvested back "
+                        "out of the rendered HTML, written into a fresh directory, "
+                        "and the test vectors are run against that reconstruction. "
+                        "If a file were missing from this page, or truncated, or "
+                        "mangled by the highlighter, that run would fail and the "
+                        "site would not publish."
+                    ),
+                    render_plain_block("python build/paste_check.py dist"),
+                ),
+                *file_blocks,
                 section(
                     "the-script",
                     "The only JavaScript on this site",
                     paragraph(
-                        "It copies text to the clipboard. It computes nothing, "
-                        "and every page works without it: code blocks are "
-                        "ordinary selectable text. Here it is in full:"
+                        "It copies text to the clipboard. It computes nothing, and "
+                        "every page works without it, since code blocks are "
+                        "ordinary selectable text."
                     ),
                     render_plain_block(
                         "document.documentElement.classList.add('has-script');\n"
@@ -2334,24 +2420,8 @@ def source(derivation: WalletDerivation) -> Page:
                         "    navigator.clipboard.writeText(code.innerText);\n"
                         "  });\n"
                         "});",
-                        caption="Abridged for reading; the full version only adds the "
-                        "'Copied' label and its timeout.",
-                        css_class="shell",
+                        caption="Abridged: the full version only adds the 'Copied' label and its timeout.",
                     ),
-                ),
-                section(
-                    "build",
-                    "How the site is built",
-                    paragraph(
-                        "A Python script runs the package on published test "
-                        "vectors, collects the trace, and renders static HTML. "
-                        "Code blocks are read verbatim out of the real source "
-                        "files by name or by region marker, so the site cannot "
-                        "drift from the code. A build check then refuses to "
-                        "publish if any page contains an input element, a remote "
-                        "resource, or a value that appears in no trace."
-                    ),
-                    render_plain_block("python build/site.py"),
                 ),
             ]
         ),

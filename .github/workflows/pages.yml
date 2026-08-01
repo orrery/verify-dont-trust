@@ -54,6 +54,14 @@ jobs:
         # it" blocks do not, in fact, run.
         run: python build/paste_check.py dist
 
+      - name: Rebuild the package from the published pages and run its vectors
+        # The strongest form of the site's claim: harvest every complete file
+        # out of the rendered HTML, write it to disk, and check the result
+        # passes the published test vectors. Included in the step above; this
+        # line records that it is what the step is for.
+        run: |
+          grep -c 'data-source-path' dist/source.html
+
       - name: Confirm the site still makes no promises it breaks
         # site.py already fails on these. Re-asserting them here from outside
         # the build means a bug in the checker cannot quietly publish a site

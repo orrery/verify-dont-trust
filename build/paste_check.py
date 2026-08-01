@@ -38,7 +38,11 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 
 # A copyable block is a <figure class="code ..."> containing a Copy button.
 # Output blocks have no button, which is how they are told apart.
-FIGURE = re.compile(r"<figure class=\"code([^\"]*)\">(.*?)</figure>", re.DOTALL)
+FIGURE = re.compile(r"<figure class=\"code([^\"]*)\"[^>]*>(.*?)</figure>", re.DOTALL)
+SOURCE_FILE = re.compile(
+    r"<figure class=\"code complete-file\" data-source-path=\"([^\"]+)\">(.*?)</figure>",
+    re.DOTALL,
+)
 CODE_TEXT = re.compile(r'<pre class="code-text"><code>(.*?)</code></pre>', re.DOTALL)
 SPAN = re.compile(r"</?span[^>]*>")
 CAPTION = re.compile(r'<p class="code-caption">(.*?)</p>', re.DOTALL)
@@ -126,6 +130,69 @@ def run_pasted(script: str, working_directory: Path) -> tuple[int, str, str]:
     return finished.returncode, finished.stdout, finished.stderr
 
 
+def reconstruct_package(pages: list[Path], workspace: Path) -> tuple[int, list[str]]:
+    """Rebuild the package from the rendered HTML, then run the test vectors.
+
+    This is the check that matters most. The site claims a reader can copy the
+    code off these pages and have a working toolkit without downloading
+    anything. The only way to know that is true is to do it: harvest every
+    block that declares itself a complete file, write it to the path it names,
+    add the two data directories, and run selftest against the result.
+
+    A file missing from the site, truncated, or mangled by the highlighter
+    makes this fail. Nothing else in the build would notice.
+    """
+    harvested: dict[str, str] = {}
+    for page in pages:
+        text = page.read_text(encoding="utf-8")
+        for path, fragment in SOURCE_FILE.findall(text):
+            harvested[path] = clipboard_text(fragment)
+
+    if not harvested:
+        return 0, ["no complete files were published on any page"]
+
+    target = workspace / "reconstructed"
+    for path, contents in harvested.items():
+        destination = target / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(contents, encoding="utf-8")
+
+    # The word list and the vector files are data, not code. They are too long
+    # to paste sensibly, so the site links them with digests instead; copy them
+    # in so the reconstruction is complete.
+    for relative in ("verify_dont_trust/wordlist/english.txt",):
+        destination = target / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes((REPOSITORY_ROOT / relative).read_bytes())
+
+    vectors_source = REPOSITORY_ROOT / "verify_dont_trust" / "vectors"
+    vectors_target = target / "verify_dont_trust" / "vectors"
+    vectors_target.mkdir(parents=True, exist_ok=True)
+    for json_file in vectors_source.glob("*.json"):
+        (vectors_target / json_file.name).write_bytes(json_file.read_bytes())
+
+    finished = subprocess.run(
+        [sys.executable, "-m", "verify_dont_trust", "selftest"],
+        capture_output=True,
+        text=True,
+        cwd=target,
+        timeout=600,
+        env={"PATH": "/usr/bin:/bin"},
+    )
+
+    problems: list[str] = []
+    if finished.returncode != 0:
+        tail = (finished.stderr or finished.stdout).strip().splitlines()
+        problems.append(
+            "the package rebuilt from these pages does not pass its own vectors:\n"
+            + "\n".join(f"      {line}" for line in tail[-6:])
+        )
+    elif "checks passed" not in finished.stdout:
+        problems.append("selftest ran on the reconstruction but reported no pass")
+
+    return len(harvested), problems
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     output_directory = Path(argv[0] if argv else "dist")
@@ -168,8 +235,12 @@ def main(argv: list[str] | None = None) -> int:
                         f"    got:       {out.rstrip().splitlines()[0][:70] if out.strip() else '(empty)'}"
                     )
 
+        harvested, reconstruction_problems = reconstruct_package(pages, workspace)
+        problems.extend(reconstruction_problems)
+
     print(f"  {executed} copyable script(s) pasted into a file and run")
-    print(f"  {skipped} block(s) skipped as shell commands or source excerpts")
+    print(f"  {skipped} block(s) skipped as shell commands or prose")
+    print(f"  {harvested} complete file(s) harvested off the pages and rebuilt into a package")
 
     if problems:
         print(f"\n  {len(problems)} problem(s):")
