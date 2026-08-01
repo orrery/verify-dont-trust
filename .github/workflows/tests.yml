@@ -164,6 +164,12 @@ jobs:
           fi
           tar xzf verify-dont-trust-0.1.0.tar.gz
           cd verify-dont-trust-0.1.0
+          # The archive does not contain the word list, by design. The
+          # documented procedure fetches it from the BIPs repository, so this
+          # does the same rather than pretending the step is not there.
+          mkdir -p verify_dont_trust/wordlist
+          curl -sfL https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt \
+            -o verify_dont_trust/wordlist/english.txt
           python3 -m verify_dont_trust selftest
 
       - name: The offline release flow, end to end
@@ -179,4 +185,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/offline"
           tar xzf verify-dont-trust-0.1.0.tar.gz -C "$RUNNER_TEMP/offline"
           cd "$RUNNER_TEMP/offline/verify-dont-trust-0.1.0"
+          # The archive does not contain the word list, by design. The
+          # documented procedure fetches it from the BIPs repository, so this
+          # does the same rather than pretending the step is not there.
+          mkdir -p verify_dont_trust/wordlist
+          curl -sfL https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt \
+            -o verify_dont_trust/wordlist/english.txt
           python3 -m verify_dont_trust selftest

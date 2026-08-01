@@ -2048,7 +2048,7 @@ def toolkit(derivation: WalletDerivation) -> Page:
                     "procedure",
                     "Procedure",
                     paragraph(
-                        "Nine steps. Every command was run before being written "
+                        "Ten steps. Every command was run before being written "
                         "down, and the output shown is what appeared. Each step "
                         "links to the page that explains why it is there, so no "
                         "step has to be taken on faith."
@@ -2184,6 +2184,50 @@ def toolkit(derivation: WalletDerivation) -> Page:
 
                     _step(
                         7,
+                        "Fetch the BIP39 word list",
+                        paragraph(
+                            "The archive does not contain it, on purpose. The "
+                            "list is defined by BIP39, and if we handed you a "
+                            "copy <em>and</em> the digest to check it against, "
+                            "both would have come from us and comparing them "
+                            "would prove nothing. Fetch it from the Bitcoin BIPs "
+                            "repository so two independent sources have to agree."
+                        ),
+                        paragraph(
+                            "Do this back on the networked machine, and carry the "
+                            "file across with the archive."
+                        ),
+                        render_plain_block(
+                            "curl -L https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt \\\n"
+                            "  -o english.txt"
+                        ),
+                        platform_commands(
+                            "sha256sum english.txt",
+                            "shasum -a 256 english.txt",
+                        ),
+                        render_output_block(
+                            "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda",
+                            caption="It must print exactly this. Anything else: do not use the file.",
+                        ),
+                        paragraph("On the offline machine, put it here:"),
+                        render_plain_block(
+                            "mkdir -p verify_dont_trust/wordlist\n"
+                            "cp /path/to/english.txt verify_dont_trust/wordlist/english.txt"
+                        ),
+                        note(
+                            "Skip this and everything except the BIP39 stages "
+                            "still works. The tool will tell you exactly what is "
+                            "missing and where to get it."
+                        ),
+                        explained_at=(
+                            "bip39",
+                            "BIP39",
+                            "what the word list is and why its order matters",
+                        ),
+                    ),
+
+                    _step(
+                        8,
                         "Check every stage against its specification",
                         paragraph(
                             "No virtual environment, no installation. The release "
@@ -2213,7 +2257,7 @@ def toolkit(derivation: WalletDerivation) -> Page:
                     ),
 
                     _step(
-                        8,
+                        9,
                         "Roll your dice, and record them exactly",
                         paragraph(
                             "100 rolls for a 256-bit target. Write them into a "
@@ -2230,7 +2274,7 @@ def toolkit(derivation: WalletDerivation) -> Page:
                     ),
 
                     _step(
-                        9,
+                        10,
                         "Derive, compare, and destroy the evidence",
                         render_plain_block(
                             "python3 -m verify_dont_trust derive --dice-file rolls.txt --show-intermediates"
