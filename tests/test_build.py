@@ -262,6 +262,68 @@ class CrossReferenceTests(unittest.TestCase):
         self.assertEqual(stage_context("glossary"), "")
 
 
+class PasteCheckTests(unittest.TestCase):
+    """The site promises a block can be copied and run. This checks the checker
+    that checks it, because a paste check that silently skips everything is
+    worse than none: its first version classified blocks by guessing at their
+    contents, skipped all seventy-one, and reported success."""
+
+    def test_clipboard_text_matches_what_the_copy_button_would_give(self) -> None:
+        from build.paste_check import clipboard_text
+
+        fragment = (
+            '<pre class="code-text"><code>'
+            '<span class="k">print</span>(<span class="s">&quot;a &amp; b&quot;</span>)'
+            "</code></pre>"
+        )
+        self.assertEqual(clipboard_text(fragment), 'print("a & b")')
+
+    def test_runnable_scripts_are_identified_by_class_not_by_guessing(self) -> None:
+        from build.paste_check import Block
+
+        script = Block("p.html", 0, "", "print(1)", True, "python-script")
+        shell = Block("p.html", 1, "", "ls", True, "shell")
+        self.assertTrue(script.is_a_runnable_script)
+        self.assertFalse(shell.is_a_runnable_script)
+
+    def test_a_broken_script_is_reported(self) -> None:
+        import tempfile
+        from pathlib import Path as _Path
+
+        from build.paste_check import run_pasted
+
+        with tempfile.TemporaryDirectory() as directory:
+            code, _out, err = run_pasted("import nonexistent_module_xyz\n", _Path(directory))
+        self.assertNotEqual(code, 0)
+        self.assertIn("nonexistent_module_xyz", err)
+
+    def test_a_working_script_runs_and_returns_its_output(self) -> None:
+        import tempfile
+        from pathlib import Path as _Path
+
+        from build.paste_check import run_pasted
+
+        script = "from verify_dont_trust.sha256 import sha256_hex\nprint(sha256_hex(b'abc'))\n"
+        with tempfile.TemporaryDirectory() as directory:
+            code, out, _err = run_pasted(script, _Path(directory))
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            out.strip(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        )
+
+    def test_every_example_the_site_publishes_is_a_complete_script(self) -> None:
+        """Carries its own imports and prints something, so pasting it into an
+        empty file and running it works with nothing added."""
+        from build.usage import all_examples
+
+        for example in all_examples():
+            with self.subTest(caption=example.caption[:40]):
+                self.assertIn("print(", example.source)
+                self.assertFalse(example.source.startswith(">>>"))
+                self.assertFalse(example.source.lstrip().startswith("$"))
+
+
 class CitationTests(unittest.TestCase):
     """The site tells readers to check its sources, so the sources have to be
     reachable and have to survive the build's own link policy.

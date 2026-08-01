@@ -38,6 +38,7 @@ from verify_dont_trust.pipeline import derive_from_mnemonic, to_dictionary  # no
 from verify_dont_trust.sha256 import sha256_hex  # noqa: E402
 
 from build import check as check_module  # noqa: E402
+from build import paste_check  # noqa: E402
 from build import usage  # noqa: E402
 from build.content import all_pages  # noqa: E402
 from build.render import render_page  # noqa: E402
@@ -157,6 +158,14 @@ def build(output_directory: Path) -> int:
     if exit_code != 0:
         print("  build FAILED; the output does not satisfy the site's own claims")
         return exit_code
+
+    # The site tells readers to copy a block and run it. Check that they can,
+    # by doing it: every runnable block is written to a file and executed in a
+    # separate process, and its output compared with what the page displays.
+    print("  pasting every copyable script into a file and running it")
+    if paste_check.main([str(output_directory)]) != 0:
+        print("  build FAILED; a block the site says is copyable does not run")
+        return 1
 
     print("  build ok")
     return 0

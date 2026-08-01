@@ -48,6 +48,12 @@ jobs:
       - name: Build the site
         run: python build/site.py
 
+      - name: Paste every copyable block into a file and run it
+        # site.py already does this. Repeating it from outside the build means
+        # a bug in the checker cannot publish a page whose "copy this and run
+        # it" blocks do not, in fact, run.
+        run: python build/paste_check.py dist
+
       - name: Confirm the site still makes no promises it breaks
         # site.py already fails on these. Re-asserting them here from outside
         # the build means a bug in the checker cannot quietly publish a site

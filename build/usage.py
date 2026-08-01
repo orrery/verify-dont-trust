@@ -71,9 +71,12 @@ def run(example: Example) -> str:
 
 def render(example: Example) -> str:
     """Render an example as a copyable script plus its actual output."""
-    return render_plain_block(example.source, caption=example.caption) + "\n" + (
-        render_output_block(run(example), caption="Output")
-    )
+    # Its own class, not "shell": a reader is meant to save this to a file and
+    # run it, which is a different action from typing a command. build/paste_
+    # check.py uses the class to find the blocks it must actually execute.
+    return render_plain_block(
+        example.source, caption=example.caption, css_class="python-script"
+    ) + "\n" + render_output_block(run(example), caption="Output")
 
 
 def render_all(examples: tuple[Example, ...]) -> str:
@@ -417,9 +420,92 @@ print("going back the other way is the problem nobody can solve")
 )
 
 
+DICE_ENCODING = (
+    Example(
+        "Why a die is worth log2(6) bits, and why that is not a whole number",
+        """
+from math import log2
+
+# A bit is one doubling. n bits distinguish 2**n possibilities.
+for bits in (1, 2, 3):
+    print(f"{bits} bit(s) -> {2 ** bits} possibilities")
+
+print()
+print("a die has 6 outcomes, which sits between 4 and 8")
+print(f"so a roll is worth log2(6) = {log2(6):.10f} bits")
+print(f"check: 2 ** {log2(6):.6f} = {2 ** log2(6):.6f}")
+""",
+    ),
+    Example(
+        "Why rounding down wastes rolls and rounding up loses security",
+        """
+from math import ceil, log2
+
+target = 256
+for name, bits_per_roll in (("rounded down to 2.5", 2.5),
+                            ("actual, log2(6)", log2(6)),
+                            ("rounded up to 3", 3.0)):
+    rolls = ceil(target / bits_per_roll)
+    print(f"{name:>22}: {rolls:>3} rolls claimed to give {target} bits")
+
+print()
+print("but the true entropy of that many rolls is:")
+for rolls in (86, 100, 103):
+    print(f"  {rolls} rolls -> {rolls * log2(6):.1f} bits", end="")
+    print("   SHORT" if rolls * log2(6) < target else "")
+""",
+    ),
+    Example(
+        "The exact answer, by integer comparison instead of logarithms",
+        """
+# The question is not "how many bits is a roll" but "how many rolls until
+# the number of outcomes reaches 2**256". That is exact integer arithmetic.
+target = 2 ** 256
+
+print(f"6**99  < 2**256 ? {6 ** 99 < target}")
+print(f"6**100 < 2**256 ? {6 ** 100 < target}")
+print()
+print("so 99 rolls are not enough and 100 are, with no rounding involved")
+
+from verify_dont_trust.entropy import rolls_required_for
+print("rolls_required_for(256) =", rolls_required_for(256))
+""",
+    ),
+    Example(
+        "Why the character 4 is the byte 0x34, and not the value 4",
+        """
+# Text is stored as numbers. ASCII is the table saying which number means
+# which character. The character "4" was assigned 52, written 0x34 in hex.
+for character in "123456":
+    print(f'the character {character!r} is stored as byte 0x{ord(character):02x}')
+
+print()
+print("the value four, by contrast, is the byte 0x04")
+print("hashing 0x34 and hashing 0x04 give completely different results,")
+print("so this convention has to be written down, not assumed")
+""",
+    ),
+    Example(
+        "Why separators and order change the answer",
+        """
+from verify_dont_trust.sha256 import sha256_hex
+
+for label, rolls in (("as recorded ", "416255"),
+                     ("with spaces ", "4 1 6 2 5 5"),
+                     ("with newline", "416255" + chr(10)),
+                     ("reordered   ", "552614")):
+    print(f"{label} {rolls!r:16} -> {sha256_hex(rolls.encode())[:32]}...")
+
+print()
+print("four different byte sequences, four unrelated wallets")
+""",
+    ),
+)
+
+
 BY_PAGE: dict[str, tuple[Example, ...]] = {
     "first-principles": FIRST_PRINCIPLES,
-    "entropy": ENTROPY,
+    "entropy": ENTROPY + DICE_ENCODING,
     "sha256": SHA256,
     "bip39": BIP39,
     "pbkdf2": PBKDF2,

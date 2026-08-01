@@ -961,15 +961,97 @@ def dice_to_address(derivation: WalletDerivation) -> Page:
                     "Stage 1: Physical entropy",
                     in_depth("entropy", "Entropy"),
                     paragraph(
-                        "A fair six-sided die gives log2(6) = 2.585 bits per "
-                        "roll. Not 2.5, and not 3. So 100 rolls give about 258.5 "
-                        "bits, which covers a 256-bit target; 50 rolls give "
-                        "about 129.2 bits, which covers 128."
+                        "Two things have to be pinned down before a die can "
+                        "become a wallet: how much a roll is actually worth, and "
+                        "exactly which bytes get hashed. Both are places where a "
+                        "reasonable-looking shortcut costs you security."
                     ),
-                    paragraph(
-                        "The rolls are recorded as ASCII digits with no "
-                        "separators, in the order thrown, and hashed once. The "
-                        "digit <code>4</code> becomes the byte <code>0x34</code>."
+
+                    section(
+                        "stage-1-bits",
+                        "How much is one roll worth?",
+                        paragraph(
+                            "A <em>bit</em> is one doubling. One bit "
+                            "distinguishes 2 possibilities, two bits 4, three "
+                            "bits 8. So the number of bits in something is the "
+                            "number of times you have to double to reach the "
+                            "number of possibilities it has."
+                        ),
+                        paragraph(
+                            "A die has 6 outcomes. Six is more than 4 and less "
+                            "than 8, so a roll is worth more than 2 bits and less "
+                            "than 3. The exact figure is the power you must raise "
+                            "2 to in order to get 6, which is written log2(6) and "
+                            "equals 2.5849625 and so on, forever. It is not a "
+                            "whole number, because 6 is not a power of 2."
+                        ),
+                        note(
+                            "That is the whole of the mathematics on this page. "
+                            "log2(6) is not a special function; it is the answer "
+                            "to &ldquo;2 to the what makes 6?&rdquo;"
+                        ),
+                        paragraph(
+                            "Now the trap. It is tempting to round. Rounding "
+                            "<em>down</em> to 2.5 is merely wasteful: you would "
+                            "roll 103 times instead of 100. Rounding <em>up</em> "
+                            "to 3 is dangerous: it says 86 rolls are enough, when "
+                            "86 rolls give about 222 bits. You would be 34 bits "
+                            "short and have no way of noticing, because 32 bytes "
+                            "of output look identical either way."
+                        ),
+                        paragraph(
+                            "So this project does not use logarithms at all for "
+                            "the decision. It asks an exact question about whole "
+                            "numbers: what is the smallest n where 6 multiplied "
+                            "by itself n times reaches 2 multiplied by itself 256 "
+                            "times? The answer is 100, with nothing rounded."
+                        ),
+                    ),
+
+                    section(
+                        "stage-1-bytes",
+                        "Which bytes get hashed?",
+                        paragraph(
+                            "Computers store text as numbers, and ASCII is the "
+                            "table that says which number means which character. "
+                            "In that table the character <code>4</code> was "
+                            "assigned the number 52, which is written "
+                            "<code>0x34</code> in hexadecimal."
+                        ),
+                        paragraph(
+                            "This matters because the <em>value</em> four is a "
+                            "different byte, <code>0x04</code>. Writing your "
+                            "rolls into a text file gives the first; packing them "
+                            "as numbers gives the second. Hashing the two "
+                            "produces two completely unrelated seeds, and both "
+                            "are perfectly valid wallets. Only one is yours."
+                        ),
+                        paragraph(
+                            "The same applies to anything else that ends up in "
+                            "the file. A space is a byte. A newline is a byte. "
+                            "Recording <code>4 1 6</code> instead of "
+                            "<code>416</code> changes the input and therefore "
+                            "changes the wallet, and so does a stray line break "
+                            "at the end, and so does rolling the dice in a "
+                            "different order."
+                        ),
+                        paragraph(
+                            "None of this is a rule of cryptography. It is a "
+                            "convention, and its only job is to be written down "
+                            "precisely enough that you can repeat it in ten years "
+                            "and get the same wallet back. The rule here: the "
+                            "digits 1 to 6, as ASCII characters, in the order "
+                            "thrown, with nothing between them and nothing after "
+                            "them, hashed once with SHA-256."
+                        ),
+                        note(
+                            'Hashed <em>once</em>. Bitcoin hashes twice in other '
+                            'places, such as transaction identifiers, and twice '
+                            'gives a different answer from once. See '
+                            '<a href="first-principles.html#hash">First '
+                            "Principles</a> if the idea of a hash is not solid "
+                            "yet."
+                        ),
                     ),
                     render_plain_block(
                         "Dice sequence:\n"
