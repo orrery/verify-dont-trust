@@ -35,6 +35,7 @@ from verify_dont_trust import vectors
 from verify_dont_trust.bech32 import Encoding
 from verify_dont_trust.bip32 import MAINNET_BIP84, derive_path, master_key_from_seed
 from verify_dont_trust.bip39 import (
+    WordlistMissingError,
     entropy_to_mnemonic,
     mnemonic_to_entropy,
     mnemonic_to_seed,
@@ -558,6 +559,18 @@ def run_derive(arguments: argparse.Namespace, stream: Any = None) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = build_parser().parse_args(argv)
+
+    try:
+        return _dispatch(arguments)
+    except WordlistMissingError as error:
+        # Not a crash. The file is meant to be fetched from the BIPs repository
+        # rather than shipped, so this is an instruction, and a traceback would
+        # bury it.
+        print(error, file=sys.stderr)
+        return 2
+
+
+def _dispatch(arguments: argparse.Namespace) -> int:
 
     if arguments.command == "selftest":
         return run_selftest()

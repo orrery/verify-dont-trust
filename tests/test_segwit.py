@@ -33,7 +33,13 @@ from verify_dont_trust.bip32 import (
     derive_path,
     master_key_from_seed,
 )
-from verify_dont_trust.bip39 import mnemonic_to_seed
+from verify_dont_trust.bip39 import load_wordlist, mnemonic_to_seed
+
+try:
+    load_wordlist()
+    WORDLIST_PRESENT = True
+except Exception:  # noqa: BLE001
+    WORDLIST_PRESENT = False
 from verify_dont_trust.hashes import hash160
 from verify_dont_trust.segwit import (
     MAINNET_HRP,
@@ -240,6 +246,7 @@ class WitnessProgramTests(unittest.TestCase):
             encode_address(17, bytes(20))
 
 
+@unittest.skipUnless(WORDLIST_PRESENT, "run `make wordlist` first")
 class Bip84EndToEndTests(unittest.TestCase):
     """The whole project in one test.
 

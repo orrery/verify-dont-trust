@@ -45,6 +45,20 @@ from verify_dont_trust.bip39 import (
 )
 
 BIP39_VECTORS = vectors.load("bip39_english")
+
+# The word list is fetched from the BIPs repository, not shipped, so it may not
+# be present. Skipping loudly is right; passing quietly would not be.
+try:
+    load_wordlist()
+    WORDLIST_PRESENT = True
+except Exception:  # noqa: BLE001 - any failure to load means the same thing
+    WORDLIST_PRESENT = False
+
+NEEDS_WORDLIST = unittest.skipUnless(
+    WORDLIST_PRESENT,
+    "the BIP39 word list is not present; run `make wordlist` to fetch and "
+    "verify it from the Bitcoin BIPs repository",
+)
 PASSPHRASE = BIP39_VECTORS["passphrase"]
 ALL_VECTORS = BIP39_VECTORS["vectors"]
 
@@ -60,6 +74,7 @@ SEED_VECTORS = (
 )
 
 
+@NEEDS_WORDLIST
 class WordlistTests(unittest.TestCase):
     def test_wordlist_passes_every_check(self) -> None:
         verification = verify_wordlist()
@@ -106,6 +121,7 @@ class BitPlumbingTests(unittest.TestCase):
         self.assertEqual(len(checksum_bits_for(bytes(32))), 8)
 
 
+@NEEDS_WORDLIST
 class OfficialVectorTests(unittest.TestCase):
     def test_entropy_to_mnemonic(self) -> None:
         for vector in ALL_VECTORS:
@@ -132,6 +148,7 @@ class OfficialVectorTests(unittest.TestCase):
                 self.assertTrue(is_valid_mnemonic(vector["mnemonic"]))
 
 
+@NEEDS_WORDLIST
 class TraceTests(unittest.TestCase):
     def test_trace_of_the_all_zero_24_word_vector(self) -> None:
         """Worked by hand, because this is the example the site walks through.
@@ -172,6 +189,7 @@ class TraceTests(unittest.TestCase):
         self.assertEqual("".join(trace.groups), trace.combined_bit_string)
 
 
+@NEEDS_WORDLIST
 class RoundTripTests(unittest.TestCase):
     def test_all_valid_entropy_lengths(self) -> None:
         for length in (16, 20, 24, 28, 32):
@@ -182,6 +200,7 @@ class RoundTripTests(unittest.TestCase):
                 self.assertEqual(mnemonic_to_entropy(mnemonic), entropy)
 
 
+@NEEDS_WORDLIST
 class RejectionTests(unittest.TestCase):
     """A mnemonic that fails these checks is malformed. A mnemonic that passes
     them is merely well-formed, which is a much weaker statement."""
@@ -226,6 +245,7 @@ class RejectionTests(unittest.TestCase):
         )
 
 
+@NEEDS_WORDLIST
 class PassphraseTests(unittest.TestCase):
     def test_no_passphrase_differs_from_a_passphrase(self) -> None:
         mnemonic = ALL_VECTORS[0]["mnemonic"]

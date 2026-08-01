@@ -1448,10 +1448,12 @@ def _pages(derivation: WalletDerivation) -> list[Page]:
                 ("Mnemonic", derivation.mnemonic),
             ],
             [
-                "<code>sha256sum english.txt</code> on Linux, or "
-                "<code>shasum -a 256 english.txt</code> on macOS, against the "
-                "digest above, but only after you have satisfied yourself that "
-                "SHA-256 is correct.",
+                "Fetch the list from the BIPs repository yourself, then "
+                "<code>sha256sum english.txt</code> on Linux or "
+                "<code>shasum -a 256 english.txt</code> on macOS against the "
+                "digest above. This project does not ship the file, so the two "
+                "come from different places and the comparison means something. "
+                "Do this only after satisfying yourself that SHA-256 is correct.",
                 "<code>wc -l english.txt</code> should print 2048.",
                 "<code>sort -c english.txt</code> should be silent, confirming the order.",
                 "<code>cut -c1-4 english.txt | sort -u | wc -l</code> should also print 2048.",
@@ -2380,15 +2382,37 @@ def source(derivation: WalletDerivation) -> Page:
                         "Then, from <code>somewhere/</code>:"
                     ),
                     render_plain_block("python3 -m verify_dont_trust selftest"),
+                    warning(
+                        "The word list is not on this site and is not in the "
+                        "release, deliberately. It is defined by BIP39, so if we "
+                        "handed you a copy <em>and</em> the digest to check it "
+                        "against, both would have come from us and comparing them "
+                        "would prove nothing. Fetch it from the Bitcoin BIPs "
+                        "repository so that two independent sources have to "
+                        "agree."
+                    ),
+                    platform_commands(
+                        "mkdir -p verify_dont_trust/wordlist\n"
+                        "curl -L https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt \\\n"
+                        "  -o verify_dont_trust/wordlist/english.txt\n"
+                        "sha256sum verify_dont_trust/wordlist/english.txt",
+                        "mkdir -p verify_dont_trust/wordlist\n"
+                        "curl -L https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt \\\n"
+                        "  -o verify_dont_trust/wordlist/english.txt\n"
+                        "shasum -a 256 verify_dont_trust/wordlist/english.txt",
+                    ),
+                    render_output_block(
+                        "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda",
+                        caption="It must print exactly this. Anything else: do not use the file.",
+                    ),
                     note(
-                        "Two directories hold data rather than code: "
-                        "<code>wordlist/english.txt</code> is the official BIP39 "
-                        "word list, and <code>vectors/</code> holds the published "
-                        'test vectors. Both are linked from '
-                        '<a href="test-vectors.html#specifications">Test Vectors</a> '
-                        "with the digests to check them against, because a word "
-                        "list is too long to sensibly paste and too important to "
-                        "retype."
+                        "The <code>vectors/</code> directory holds the published "
+                        "test vectors, each recording the document it came from "
+                        'and that document\'s digest. See '
+                        '<a href="test-vectors.html#specifications">Test Vectors</a>. '
+                        "Without the word list everything except the BIP39 stages "
+                        "still runs, and the tool prints these instructions rather "
+                        "than a stack trace."
                     ),
                 ),
                 section(

@@ -34,6 +34,12 @@ jobs:
           echo "This project installs nothing. Standard library only."
           python --version
 
+      - name: Fetch the BIP39 word list from the BIPs repository
+        # Not shipped by this project: it is defined by BIP39, and a copy from
+        # us checked against a digest from us would prove nothing. The Makefile
+        # target fetches it from the source and verifies it.
+        run: make wordlist
+
       - name: Tests
         run: python -m unittest discover -s tests -t .
 
@@ -60,6 +66,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Fetch the BIP39 word list from the BIPs repository
+        # Not shipped by this project: it is defined by BIP39, and a copy from
+        # us checked against a digest from us would prove nothing. The Makefile
+        # target fetches it from the source and verifies it.
+        run: make wordlist
 
       - name: Build the release twice and compare
         run: python build/release.py --verify
@@ -91,6 +103,12 @@ jobs:
         run: |
           . .venv/bin/activate
           pip list
+
+      - name: Fetch the BIP39 word list from the BIPs repository
+        # Not shipped by this project: it is defined by BIP39, and a copy from
+        # us checked against a digest from us would prove nothing. The Makefile
+        # target fetches it from the source and verifies it.
+        run: make wordlist
 
       - name: Step 5, run the tests
         run: |

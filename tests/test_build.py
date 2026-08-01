@@ -34,6 +34,13 @@ from build.codeblock import (
     render_plain_block,
 )
 from build.highlight import highlight_python
+from verify_dont_trust.bip39 import load_wordlist
+
+try:
+    load_wordlist()
+    WORDLIST_PRESENT = True
+except Exception:  # noqa: BLE001
+    WORDLIST_PRESENT = False
 
 
 class CodeExtractionTests(unittest.TestCase):
@@ -435,6 +442,11 @@ class CitationTests(unittest.TestCase):
                 self.assertTrue(SOURCES_BY_PAGE[slug])
 
 
+@unittest.skipUnless(
+    WORDLIST_PRESENT,
+    "building the site derives from the BIP84 vector, which needs the BIP39 "
+    "word list; run `make wordlist` to fetch and verify it",
+)
 class BuiltSiteTests(unittest.TestCase):
     """Build the real site into a scratch directory and check the result."""
 

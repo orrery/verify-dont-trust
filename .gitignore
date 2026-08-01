@@ -13,6 +13,11 @@ __pycache__/
 .DS_Store
 *.swp
 
+# The BIP39 word list is defined by BIP39, not by this project. Shipping our
+# own copy alongside the digest to check it against would be circular: both
+# would come from us. Fetch it from the BIPs repository with `make wordlist`.
+verify_dont_trust/wordlist/english.txt
+
 # Never commit anything that could hold a real secret.
 # The project handles no secrets, and nothing here should ever appear.
 *.seed

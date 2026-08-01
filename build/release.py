@@ -59,9 +59,17 @@ TOOLKIT_CONTENTS = (
 EXCLUDED_NAMES = {"__pycache__", ".DS_Store", ".git"}
 EXCLUDED_SUFFIXES = {".pyc", ".pyo"}
 
+# The BIP39 word list is defined by BIP39 and belongs to the BIPs repository.
+# Putting it in this archive would mean a reader checking it against the digest
+# in bip39.py was comparing two files that both came from us, which proves
+# nothing. They fetch it from the source instead; VERIFYING.txt says how.
+EXCLUDED_PATHS = {"verify_dont_trust/wordlist/english.txt"}
+
 
 def should_include(path: Path) -> bool:
     if any(part in EXCLUDED_NAMES for part in path.parts):
+        return False
+    if path.as_posix() in EXCLUDED_PATHS:
         return False
     return path.suffix not in EXCLUDED_SUFFIXES
 
@@ -218,7 +226,35 @@ step 1. If it does, the archive you downloaded contains exactly the source you
 are now reading, and no signature was needed to establish it.
 
 
-4. Check the code against the specifications
+4. Fetch the BIP39 word list
+----------------------------
+
+This archive does not contain it. The list is defined by BIP39, and if it were
+shipped here then checking it against the digest in verify_dont_trust/bip39.py
+would be circular: both would have come from the same place. Fetch it from the
+Bitcoin BIPs repository so that two independent sources have to agree.
+
+On a machine with a network:
+
+    curl -L https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt \\
+      -o english.txt
+
+    sha256sum english.txt        # Linux
+    shasum -a 256 english.txt    # macOS
+
+It must print:
+
+    2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda
+
+Carry it across with the archive and put it at:
+
+    verify-dont-trust-{version}/verify_dont_trust/wordlist/english.txt
+
+If you skip this, everything except the BIP39 stages still works, and the tool
+will tell you exactly what is missing and where to get it.
+
+
+5. Check the code against the specifications
 --------------------------------------------
 
 Still inside the extracted directory:
@@ -238,7 +274,7 @@ is often not loaded, so the comparison is simply unavailable on many machines.
 That is expected. The published reference vectors still run and still pass.
 
 
-5. Only then, use it with your own entropy
+6. Only then, use it with your own entropy
 -------------------------------------------
 
 On a machine that is disconnected from every network:

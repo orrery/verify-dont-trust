@@ -23,6 +23,17 @@ import unittest
 from pathlib import Path
 
 from verify_dont_trust import vectors
+from verify_dont_trust.bip39 import load_wordlist
+
+try:
+    load_wordlist()
+    WORDLIST_PRESENT = True
+except Exception:  # noqa: BLE001
+    WORDLIST_PRESENT = False
+
+NEEDS_WORDLIST = unittest.skipUnless(
+    WORDLIST_PRESENT, "run `make wordlist` to fetch and verify the BIP39 list"
+)
 from verify_dont_trust.cli import build_parser, main, run_derive, run_selftest
 from verify_dont_trust.hmac import hmac_sha512
 from verify_dont_trust.pipeline import derive_from_dice, derive_from_mnemonic, to_dictionary
@@ -94,6 +105,7 @@ class ShippedVectorTests(unittest.TestCase):
         self.assertIn("available:", str(raised.exception))
 
 
+@NEEDS_WORDLIST
 class PipelineTests(unittest.TestCase):
     def test_dice_and_mnemonic_routes_agree(self) -> None:
         from_dice = cached_dice_derivation()
@@ -153,6 +165,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(record["derivation_steps"]), 5)
 
 
+@NEEDS_WORDLIST
 class SelftestTests(unittest.TestCase):
     def test_selftest_passes_and_says_what_it_does_not_prove(self) -> None:
         exit_code, output = cached_selftest_output()
@@ -167,6 +180,7 @@ class SelftestTests(unittest.TestCase):
         self.assertIn("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu", output)
 
 
+@NEEDS_WORDLIST
 class CommandLineTests(unittest.TestCase):
     def parse(self, argv: list[str]):
         return build_parser().parse_args(argv)

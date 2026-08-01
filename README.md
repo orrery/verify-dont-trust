@@ -73,6 +73,8 @@ python3 -m venv .venv             # installs nothing; there are no dependencies
 
 pip list                          # should show pip and nothing else
 
+make wordlist                     # fetch the BIP39 list from the BIPs repo
+
 python -m unittest discover -s tests -t .   # ~1 minute
 python -m verify_dont_trust selftest
 python build/site.py                        # rebuilds the site into dist/
@@ -88,6 +90,20 @@ is worth making anyway: it pins which interpreter you are using. On Debian and
 Ubuntu `python3 -m venv` may first need `apt install python3-venv`, which is the
 only package this project will ever ask you to install, and only to create the
 empty environment.
+
+## The BIP39 word list is not in this repository
+
+`make wordlist` fetches it from the Bitcoin BIPs repository and checks it
+against the digest published in `verify_dont_trust/bip39.py`.
+
+It is left out on purpose. The list is defined by BIP39, not by this project.
+Shipping our own copy *and* the digest to check it against would be circular:
+both would have come from us, and a tampered list would arrive with a matching
+tampered digest. The check only means something when the file and the digest
+come from different places.
+
+Without it, everything except the BIP39 stages still runs, and the tool prints
+the commands to obtain and verify it rather than a stack trace.
 
 ## Requirements
 

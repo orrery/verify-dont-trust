@@ -58,15 +58,54 @@ from verify_dont_trust.sha256 import sha256, sha256_hex
 
 WORDLIST_PATH = Path(__file__).parent / "wordlist" / "english.txt"
 
+WORDLIST_SOURCE_URL = (
+    "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt"
+)
+
 # The SHA-256 of the official English word list, as published in the Bitcoin
 # BIPs repository at bip-0039/english.txt.
 #
-# Checking a file against this digest is worth exactly as much as your SHA-256
-# implementation is. If you have not already convinced yourself that
-# ``sha256.py`` is correct, this line proves nothing; a compromised hash
-# would happily report that a tampered word list matched. Verify the hash
-# first, then the file.
+# This project does not ship that file, and the omission is deliberate.
+#
+# Shipping the word list alongside this digest would make checking one against
+# the other circular: both would have come from us, and a tampered list would
+# arrive with a digest that matched it. The check only means something when the
+# file comes from the Bitcoin BIPs repository and the digest comes from here,
+# so that two independent sources have to agree.
+#
+# It is also worth exactly as much as your SHA-256 implementation is. If you
+# have not yet convinced yourself that ``sha256.py`` is correct, this line
+# proves nothing: a compromised hash would happily report that a tampered word
+# list matched. Verify the hash first, then the file.
 WORDLIST_SHA256 = "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda"
+
+MISSING_WORDLIST_MESSAGE = f"""\
+The BIP39 English word list is not present at:
+
+    {{path}}
+
+This project does not ship it. That file is defined by BIP39, and if we
+distributed our own copy you would have to trust that our copy is the real one.
+Fetch it from the Bitcoin BIPs repository instead, and check it against the
+digest published in this file, so that two independent sources have to agree.
+
+    mkdir -p {{directory}}
+    curl -L {WORDLIST_SOURCE_URL} \\
+      -o {{path}}
+
+Then confirm it is the right file. On Linux:
+
+    sha256sum {{path}}
+
+On macOS:
+
+    shasum -a 256 {{path}}
+
+It must print:
+
+    {WORDLIST_SHA256}
+
+If it prints anything else, do not use the file."""
 
 WORD_COUNT = 2048
 BITS_PER_WORD = 11
@@ -118,8 +157,22 @@ class WordlistVerification:
         )
 
 
+class WordlistMissingError(Bip39Error):
+    """The word list is absent, and has to be fetched from its source."""
+
+
 def read_wordlist_bytes(path: Path = WORDLIST_PATH) -> bytes:
-    """The raw bytes of the word list file, exactly as shipped."""
+    """The raw bytes of the word list file.
+
+    Raises with the exact commands to obtain and verify it if it is not there,
+    rather than a bare file-not-found: a reader who has just extracted the
+    toolkit onto an air-gapped machine needs to be told what to do, not what
+    went wrong.
+    """
+    if not path.is_file():
+        raise WordlistMissingError(
+            MISSING_WORDLIST_MESSAGE.format(path=path, directory=path.parent)
+        )
     return path.read_bytes()
 
 
