@@ -75,7 +75,10 @@ def render(example: Example) -> str:
     # run it, which is a different action from typing a command. build/paste_
     # check.py uses the class to find the blocks it must actually execute.
     return render_plain_block(
-        example.source, caption=example.caption, css_class="python-script"
+        example.source,
+        caption=example.caption,
+        css_class="python-script",
+        kind="script",
     ) + "\n" + render_output_block(run(example), caption="Output")
 
 

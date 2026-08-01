@@ -285,37 +285,54 @@ class PasteCheckTests(unittest.TestCase):
         )
         self.assertEqual(clipboard_text(fragment), 'print("a & b")')
 
-    def test_runnable_scripts_are_identified_by_class_not_by_guessing(self) -> None:
-        from build.paste_check import Block
+    def test_blocks_are_identified_by_declared_kind_not_by_guessing(self) -> None:
+        """Guessing from contents is how the first version of this check skipped
+        all seventy-one blocks and reported success."""
+        from build.paste_check import RUNNABLE_KINDS
 
-        script = Block("p.html", 0, "", "print(1)", True, "python-script")
-        shell = Block("p.html", 1, "", "ls", True, "shell")
-        self.assertTrue(script.is_a_runnable_script)
-        self.assertFalse(shell.is_a_runnable_script)
+        self.assertEqual(RUNNABLE_KINDS, {"script", "file", "shell", "javascript"})
+
+    def test_every_non_executed_shell_block_has_a_stated_reason(self) -> None:
+        """A block that is neither run nor covered by a reason is a failure. The
+        reasons are statements about the command, not a place to hide."""
+        from build.paste_check import NOT_EXECUTED_REASONS
+
+        for marker, reason in NOT_EXECUTED_REASONS:
+            with self.subTest(marker=marker):
+                self.assertTrue(marker.strip(), "a reason matches everything")
+                self.assertGreater(len(reason), 14, f"{marker}: reason is not a reason")
+
+    def test_the_checker_cannot_run_itself(self) -> None:
+        """It did, once, and recursed until the build timed out."""
+        from build.paste_check import reason_not_to_execute
+
+        self.assertIsNotNone(reason_not_to_execute("python3 build/paste_check.py dist"))
 
     def test_a_broken_script_is_reported(self) -> None:
         import tempfile
         from pathlib import Path as _Path
 
-        from build.paste_check import run_pasted
+        from build.paste_check import run_file
 
         with tempfile.TemporaryDirectory() as directory:
-            code, _out, err = run_pasted("import nonexistent_module_xyz\n", _Path(directory))
-        self.assertNotEqual(code, 0)
-        self.assertIn("nonexistent_module_xyz", err)
+            finished = run_file(
+                "import nonexistent_module_xyz\n", "broken.py", _Path(directory)
+            )
+        self.assertNotEqual(finished.returncode, 0)
+        self.assertIn("nonexistent_module_xyz", finished.stderr)
 
     def test_a_working_script_runs_and_returns_its_output(self) -> None:
         import tempfile
         from pathlib import Path as _Path
 
-        from build.paste_check import run_pasted
+        from build.paste_check import run_file
 
         script = "from verify_dont_trust.sha256 import sha256_hex\nprint(sha256_hex(b'abc'))\n"
         with tempfile.TemporaryDirectory() as directory:
-            code, out, _err = run_pasted(script, _Path(directory))
-        self.assertEqual(code, 0)
+            finished = run_file(script, "works.py", _Path(directory))
+        self.assertEqual(finished.returncode, 0)
         self.assertEqual(
-            out.strip(),
+            finished.stdout.strip(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         )
 
@@ -329,6 +346,28 @@ class PasteCheckTests(unittest.TestCase):
                 self.assertIn("print(", example.source)
                 self.assertFalse(example.source.startswith(">>>"))
                 self.assertFalse(example.source.lstrip().startswith("$"))
+
+
+class PythonVersionGuardTests(unittest.TestCase):
+    """A stock macOS python3 is 3.9, so this is the failure a reader following
+    the instructions on their own laptop is most likely to hit. Without the
+    guard they get `TypeError: zip() takes no keyword arguments` partway through
+    selftest, which says nothing about the actual problem."""
+
+    def test_the_package_states_its_minimum(self) -> None:
+        import verify_dont_trust
+
+        self.assertEqual(verify_dont_trust.MINIMUM_PYTHON, (3, 11))
+
+    def test_the_guard_names_the_version_and_where_it_came_from(self) -> None:
+        source = Path("verify_dont_trust/__init__.py").read_text(encoding="utf-8")
+        for expected in ("sys.version_info", "MINIMUM_PYTHON", "sys.executable", "venv"):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, source)
+
+    def test_the_guard_exits_rather_than_raising_a_traceback(self) -> None:
+        source = Path("verify_dont_trust/__init__.py").read_text(encoding="utf-8")
+        self.assertIn("SystemExit", source)
 
 
 class SiteIsSelfSufficientTests(unittest.TestCase):

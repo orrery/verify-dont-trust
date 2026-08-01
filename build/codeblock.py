@@ -148,6 +148,7 @@ def render_code_block(
     # and refers to names defined above it.
     complete = excerpt.region is None
     figure_class = "code complete-file" if complete else "code excerpt"
+    kind = "file" if complete else "excerpt"
     source_attribute = (
         f' data-source-path="{html.escape(excerpt.relative_path)}"' if complete else ""
     )
@@ -157,7 +158,7 @@ def render_code_block(
         else '<span class="code-save excerpt-warning">excerpt, not a complete file</span>'
     )
 
-    return f"""<figure class="{figure_class}"{source_attribute}>
+    return f"""<figure class="{figure_class}" data-kind="{kind}"{source_attribute}>
 {caption_html}<div class="code-head">
 <span class="code-source">{html.escape(excerpt.label)}</span>
 {save_as}
@@ -167,12 +168,12 @@ def render_code_block(
 <pre class="line-numbers" aria-hidden="true">{numbers}</pre>
 <pre class="code-text"><code>{body}</code></pre>
 </div>
-<button class="copy" type="button" data-copy>Copy</button>
+{'<button class="copy" type="button" data-copy>Copy</button>' if complete else ''}
 </figure>"""
 
 
 def render_plain_block(
-    text: str, caption: str = "", css_class: str = "shell"
+    text: str, caption: str = "", css_class: str = "shell", kind: str = "shell"
 ) -> str:
     """Render literal text (a command, a value, expected output) copyably.
 
@@ -180,18 +181,25 @@ def render_plain_block(
     exactly what they should run, so selecting all of it and pasting works.
     """
     caption_html = f'<p class="code-caption">{html.escape(caption)}</p>' if caption else ""
-    return f"""<figure class="code {css_class}">
+    # A diagram is a picture of a process, not something to run, so it carries
+    # no Copy button. On this site a Copy button means the text can be pasted
+    # and used, and build/paste_check.py enforces that by running every block
+    # that has one.
+    copy_button = (
+        "" if kind == "diagram" else '<button class="copy" type="button" data-copy>Copy</button>'
+    )
+    return f"""<figure class="code {css_class}" data-kind="{kind}">
 {caption_html}<div class="code-body">
 <pre class="code-text"><code>{html.escape(text)}</code></pre>
 </div>
-<button class="copy" type="button" data-copy>Copy</button>
+{copy_button}
 </figure>"""
 
 
 def render_output_block(text: str, caption: str = "Expected output") -> str:
     """Render expected output. Deliberately *not* copyable; it is something
     to compare against, not something to run."""
-    return f"""<figure class="code output">
+    return f"""<figure class="code output" data-kind="output">
 <p class="code-caption">{html.escape(caption)}</p>
 <div class="code-body">
 <pre class="code-text"><code>{html.escape(text)}</code></pre>

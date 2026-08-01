@@ -41,6 +41,16 @@ NEVER_ENTER = (
 )
 
 
+def diagram_block(text: str, caption: str = "") -> str:
+    """A picture of a process: the shape of a computation, not a command.
+
+    Rendered without a Copy button. On this site a Copy button means the text
+    can be pasted and used, and build/paste_check.py runs every block that has
+    one; a diagram would fail, and rightly, because it was never a command.
+    """
+    return render_plain_block(text, caption=caption, css_class="diagram", kind="diagram")
+
+
 def code(path: str, region: str | None = None, caption: str = "") -> str:
     return render_code_block(read_excerpt(path, region), caption)
 
@@ -692,7 +702,7 @@ def home(derivation: WalletDerivation) -> Page:
                 section(
                     "chain",
                     "The chain",
-                    render_plain_block(
+                    diagram_block(
                         "physical dice rolls\n"
                         "  -> entropy\n"
                         "  -> SHA-256\n"
@@ -704,7 +714,6 @@ def home(derivation: WalletDerivation) -> Page:
                         "  -> Bitcoin script\n"
                         "  -> bc1q address\n"
                         "  -> independent verification against a hardware wallet",
-                        css_class="diagram",
                     ),
                     paragraph(
                         "Each arrow is a page. Each page gives you the "
@@ -906,7 +915,7 @@ def start_here(derivation: WalletDerivation) -> Page:
                     paragraph(
                         "<strong>6. Check every stage against its specification.</strong>"
                     ),
-                    render_plain_block("python -m verify_dont_trust selftest"),
+                    render_plain_block("python3 -m verify_dont_trust selftest"),
                     paragraph("<strong>7. Rebuild this site and compare it with what you are reading.</strong>"),
                     render_plain_block("python build/site.py"),
                     warning(
@@ -1053,7 +1062,7 @@ def dice_to_address(derivation: WalletDerivation) -> Page:
                             "yet."
                         ),
                     ),
-                    render_plain_block(
+                    diagram_block(
                         "Dice sequence:\n"
                         "416255...\n"
                         "\n"
@@ -1089,7 +1098,7 @@ def dice_to_address(derivation: WalletDerivation) -> Page:
                         "The 24 words are 256 bits of entropy plus an 8-bit "
                         "checksum, written in base 2048."
                     ),
-                    render_plain_block(
+                    diagram_block(
                         "256 entropy bits\n"
                         "+   8 checksum bits, the first 8 bits of SHA256(entropy)\n"
                         "= 264 bits\n"
@@ -1142,7 +1151,7 @@ def dice_to_address(derivation: WalletDerivation) -> Page:
                     "stage-5",
                     "Stage 5: BIP32 master key",
                     in_depth("bip32", "BIP32"),
-                    render_plain_block(
+                    diagram_block(
                         'HMAC-SHA512(\n'
                         '    key  = "Bitcoin seed",\n'
                         "    data = BIP39 seed\n"
@@ -1163,7 +1172,7 @@ def dice_to_address(derivation: WalletDerivation) -> Page:
                     "stage-6",
                     "Stage 6: Derivation",
                     in_depth("bip32", "BIP32"),
-                    render_plain_block("m / 84' / 0' / 0' / 0 / 0"),
+                    diagram_block("m / 84' / 0' / 0' / 0 / 0"),
                     unordered_list(
                         [
                             "<code>84'</code> is BIP84, native SegWit",
@@ -1212,7 +1221,7 @@ def dice_to_address(derivation: WalletDerivation) -> Page:
                     "stage-8",
                     "Stage 8: Native SegWit address",
                     in_depth("segwit", "Native SegWit"),
-                    render_plain_block(
+                    diagram_block(
                         "compressed public key\n"
                         "  -> SHA-256\n"
                         "  -> RIPEMD-160\n"
@@ -2010,8 +2019,8 @@ def test_vectors(derivation: WalletDerivation) -> Page:
                     "run",
                     "Running them",
                     render_plain_block(
-                        "python -m verify_dont_trust selftest\n"
-                        "python -m unittest discover -s tests -t .\n"
+                        "python3 -m verify_dont_trust selftest\n"
+                        "python3 -m unittest discover -s tests -t .\n"
                         "VDT_FULL_VECTORS=1 python -m unittest discover -s tests -t ."
                     ),
                     note(
@@ -2344,7 +2353,7 @@ def toolkit(derivation: WalletDerivation) -> Page:
 # top to bottom never refers forward. This list is checked against the
 # directory on disk, so a new module cannot be added without appearing here.
 PACKAGE_FILES = (
-    ("verify_dont_trust/__init__.py", "Marks the directory as a package. Empty."),
+    ("verify_dont_trust/__init__.py", "Marks the directory as a package, and refuses to run on a Python older than 3.11"),
     ("verify_dont_trust/roots.py", "Exact integer roots of primes, for deriving constants"),
     ("verify_dont_trust/sha256.py", "SHA-256, from FIPS 180-4"),
     ("verify_dont_trust/sha512.py", "SHA-512, from FIPS 180-4"),
@@ -2409,7 +2418,7 @@ def source(derivation: WalletDerivation) -> Page:
                         "names, and run the tool from the directory that contains "
                         "it."
                     ),
-                    render_plain_block(
+                    diagram_block(
                         "somewhere/\n"
                         "  verify_dont_trust/\n"
                         "    __init__.py\n"
@@ -2470,7 +2479,7 @@ def source(derivation: WalletDerivation) -> Page:
                         "mangled by the highlighter, that run would fail and the "
                         "site would not publish."
                     ),
-                    render_plain_block("python build/paste_check.py dist"),
+                    render_plain_block("python3 build/paste_check.py dist"),
                 ),
                 *file_blocks,
                 section(
@@ -2493,6 +2502,7 @@ def source(derivation: WalletDerivation) -> Page:
                         "  });\n"
                         "});",
                         caption="Abridged: the full version only adds the 'Copied' label and its timeout.",
+                        kind="javascript",
                     ),
                 ),
             ]

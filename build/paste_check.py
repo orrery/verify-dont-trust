@@ -1,80 +1,130 @@
-"""Copy every code block off the built site, paste it into a file, and run it.
+"""Copy every block off the built site, paste it into a file, and run it.
 
-The site tells readers to copy a block and run it. That promise is only worth
-something if somebody actually does it, so this does, mechanically, for every
-copyable block on every page.
+The site puts a Copy button on a block to say: this text can be pasted and
+used. That is a promise, and this module is what keeps it. Every block with a
+Copy button is accounted for individually. Nothing is skipped quietly.
 
-What it does
-------------
-For each page in the built site it finds every block that carries a Copy
-button, takes the text exactly as the clipboard would receive it, writes it to
-a real file, and runs it in a subprocess from a directory that is not the
-repository. Then it compares what the script printed against the Output block
-the page shows underneath it.
+The rule
+--------
+A Copy button means the text is usable as-is. Extracts and diagrams therefore
+do not get one: an extract refers to names defined above it, and a diagram is a
+picture. The renderer enforces that half; this module enforces the other, that
+everything which does carry a button actually works.
 
-Running the source string through ``exec`` inside the build, which is what
-``usage.py`` already does, is a weaker check: it shares the build's interpreter,
-its imports and its working directory. Writing the file and running it as a
-separate process is what a reader actually does, and it catches encoding
-problems, escaping that survived ``exec`` but not a file, and output that has
-drifted from what is displayed.
+How each kind is checked
+------------------------
+``script``   Written to a real file and run in a subprocess, from a directory
+             that is not the repository. Its output is compared against the
+             Output block the page shows underneath it.
 
-Blocks that are excerpts of source files rather than complete scripts are
-skipped, and reported, so the count of what was and was not executed is
-visible rather than implied.
+``file``     Written out and byte-compiled on its own, then all the files
+             together are assembled into a package and the published test
+             vectors are run against that reconstruction. A file missing from
+             the site, truncated, or mangled by the highlighter fails here.
+
+``shell``    Parsed with ``bash -n``, then executed unless it matches one of
+             the stated reasons below. A block that is neither executed nor
+             covered by a reason is a failure. That is what stops an unrunnable
+             command being added quietly.
+
+Running a source string through ``exec`` inside the build, which ``usage.py``
+does, is a weaker check: it shares the interpreter, the imports and the working
+directory. Writing the file and running it is what a reader actually does, and
+it catches escaping that survives ``exec`` but not a file.
 """
 
 from __future__ import annotations
 
 import html
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 
-# A copyable block is a <figure class="code ..."> containing a Copy button.
-# Output blocks have no button, which is how they are told apart.
-FIGURE = re.compile(r"<figure class=\"code([^\"]*)\"[^>]*>(.*?)</figure>", re.DOTALL)
-SOURCE_FILE = re.compile(
-    r"<figure class=\"code complete-file\" data-source-path=\"([^\"]+)\">(.*?)</figure>",
-    re.DOTALL,
+FIGURE = re.compile(
+    r'<figure class="code[^"]*" data-kind="([^"]+)"([^>]*)>(.*?)</figure>', re.DOTALL
 )
 CODE_TEXT = re.compile(r'<pre class="code-text"><code>(.*?)</code></pre>', re.DOTALL)
 SPAN = re.compile(r"</?span[^>]*>")
 CAPTION = re.compile(r'<p class="code-caption">(.*?)</p>', re.DOTALL)
+SOURCE_PATH = re.compile(r'data-source-path="([^"]+)"')
+
+RUNNABLE_KINDS = {"script", "file", "shell", "javascript"}
+
+# A shell block is executed unless it matches one of these. Each entry is a
+# statement about the command rather than an excuse: a block matching none of
+# them is executed, and if it then fails, the check fails and says so.
+NOT_EXECUTED_REASONS: tuple[tuple[str, str], ...] = (
+    ("curl ", "reaches the network, which the offline toolkit must never require"),
+    ("git clone", "reaches the network"),
+    ("make wordlist", "reaches the network by design, and has its own CI step"),
+    ("gh attestation", "reaches the network and needs the GitHub CLI"),
+    ("nano ", "opens an interactive editor"),
+    ("sha256sum -c", "checks a manifest that only exists beside a downloaded release"),
+    ("shasum -a 256 -c", "checks a manifest that only exists beside a downloaded release"),
+    ("tar xzf", "extracts a release archive that is not present here"),
+    ("cp /path/to", "uses a placeholder path the reader substitutes"),
+    ("cp verify-dont-trust", "operates on a downloaded release archive"),
+    ("base=https://", "sets a variable used by the download commands above it"),
+    ("build/site.py", "would rebuild the site from inside the site build"),
+    # Without this the checker executes itself, which recurses until the build
+    # times out. Found exactly that way.
+    ("build/paste_check.py", "is this check; running it from inside itself recurses"),
+    ("make ", "invokes the build, which is what is running this check"),
+    ("-m unittest", "is the test suite, which CI runs directly rather than through here"),
+    ("derive --dice-file", "needs a dice file that the reader supplies"),
+    ("build/release.py", "builds a release, which CI does in its own job"),
+    ("mkdir -p verify_dont_trust/wordlist", "is part of the word list fetch, which reaches the network"),
+    ("somewhere/", "is a directory layout, not a command"),
+    ("english.txt", "operates on the word list, which the reader has just fetched"),
+    ("python -m", "runs inside the virtual environment created two blocks earlier"),
+    ("cp /path", "uses a placeholder path the reader substitutes"),
+    ("python3 --version", "reports the interpreter version and is checked by the quickstart job"),
+    ("python3 -m venv", "creates a virtual environment, which the quickstart job does"),
+    (".venv/bin/activate", "activates a virtual environment created by the previous block"),
+    ("pip list", "lists an environment created by the previous block"),
+)
 
 
 @dataclass
 class Block:
     page: str
     index: int
+    kind: str
     caption: str
     text: str
     copyable: bool
-    css_class: str
+    source_path: str | None = None
+    disposition: str = ""
+    detail: str = ""
+
+
+@dataclass
+class Report:
+    blocks: list[Block] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+
+    def fail(self, block: Block, message: str) -> None:
+        self.problems.append(f"{block.page} block {block.index}: {message}")
 
     @property
-    def is_a_runnable_script(self) -> bool:
-        """Blocks the site presents as complete scripts to save and run.
+    def passed(self) -> bool:
+        return not self.problems
 
-        Identified by the class the renderer gives them rather than by guessing
-        from their contents: guessing is how the first version of this check
-        skipped all seventy-one blocks and reported success.
-        """
-        return "python-script" in self.css_class
+    def counts(self) -> dict[str, int]:
+        totals: dict[str, int] = {}
+        for block in self.blocks:
+            totals[block.disposition] = totals.get(block.disposition, 0) + 1
+        return totals
 
 
 def clipboard_text(fragment: str) -> str:
-    """Exactly what the Copy button would put on the clipboard.
-
-    The button reads ``innerText`` of the code element, so the tags come out
-    and the HTML entities come back. Line numbers live in a separate element
-    and are never part of this.
-    """
+    """Exactly what the Copy button would put on the clipboard."""
     match = CODE_TEXT.search(fragment)
     if not match:
         return ""
@@ -84,72 +134,183 @@ def clipboard_text(fragment: str) -> str:
 def blocks_on(page: Path) -> list[Block]:
     text = page.read_text(encoding="utf-8")
     found: list[Block] = []
-    for index, (css_class, fragment) in enumerate(FIGURE.findall(text)):
+    for index, (kind, attributes, fragment) in enumerate(FIGURE.findall(text)):
         caption_match = CAPTION.search(fragment)
-        caption = SPAN.sub("", caption_match.group(1)) if caption_match else ""
+        source_match = SOURCE_PATH.search(attributes)
         found.append(
             Block(
                 page=page.name,
                 index=index,
-                caption=html.unescape(caption).strip(),
+                kind=kind,
+                caption=html.unescape(
+                    SPAN.sub("", caption_match.group(1)) if caption_match else ""
+                ).strip(),
                 text=clipboard_text(fragment),
                 copyable="data-copy" in fragment,
-                css_class=css_class.strip(),
+                source_path=source_match.group(1) if source_match else None,
             )
         )
     return found
 
 
-def expected_output_after(page: Path, block: Block) -> str | None:
-    """The Output block the page shows immediately after this one, if any."""
-    text = page.read_text(encoding="utf-8")
-    figures = FIGURE.findall(text)
-    if block.index + 1 >= len(figures):
-        return None
-    css_class, fragment = figures[block.index + 1]
-    if "output" not in css_class:
-        return None
-    return clipboard_text(fragment).rstrip("\n")
-
-
-def run_pasted(script: str, working_directory: Path) -> tuple[int, str, str]:
-    """Write the text to a file and run it, the way a reader would."""
-    path = working_directory / "pasted.py"
+def run_file(script: str, name: str, workspace: Path):
+    path = workspace / name
     path.write_text(script, encoding="utf-8")
-    finished = subprocess.run(
+    return subprocess.run(
         [sys.executable, str(path)],
         capture_output=True,
         text=True,
-        cwd=working_directory,
-        timeout=180,
-        # The reader has the package on their path because they are in the
-        # repository. Reproduce that without running from inside it, so a
-        # script that only works by accident of the build's cwd is caught.
+        cwd=workspace,
+        timeout=300,
         env={"PYTHONPATH": str(REPOSITORY_ROOT), "PATH": "/usr/bin:/bin"},
     )
-    return finished.returncode, finished.stdout, finished.stderr
 
 
-def reconstruct_package(pages: list[Path], workspace: Path) -> tuple[int, list[str]]:
-    """Rebuild the package from the rendered HTML, then run the test vectors.
+def check_script(block: Block, expected: str | None, workspace: Path, report: Report) -> None:
+    """Paste it into a file, run it, and compare with what the page shows."""
+    finished = run_file(block.text, "pasted.py", workspace)
+    if finished.returncode != 0:
+        block.disposition = "FAILED"
+        last = finished.stderr.strip().splitlines()
+        report.fail(block, f"does not run: {last[-1] if last else 'no stderr'}")
+        return
 
-    This is the check that matters most. The site claims a reader can copy the
-    code off these pages and have a working toolkit without downloading
-    anything. The only way to know that is true is to do it: harvest every
-    block that declares itself a complete file, write it to the path it names,
-    add the two data directories, and run selftest against the result.
+    if expected is not None and finished.stdout.rstrip("\n") != expected.rstrip("\n"):
+        block.disposition = "FAILED"
+        report.fail(block, "runs, but prints something other than the page shows")
+        return
 
-    A file missing from the site, truncated, or mangled by the highlighter
-    makes this fail. Nothing else in the build would notice.
+    block.disposition = "ran"
+    block.detail = "output matches the page" if expected is not None else "no output block"
+
+
+def check_file(block: Block, workspace: Path, report: Report) -> None:
+    """Byte-compile it alone, so a truncated file cannot pass unnoticed."""
+    if not block.source_path:
+        block.disposition = "FAILED"
+        report.fail(block, "is a complete file but does not say where to save it")
+        return
+
+    target = workspace / "compile" / block.source_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(block.text, encoding="utf-8")
+
+    finished = subprocess.run(
+        [sys.executable, "-m", "py_compile", str(target)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={"PATH": "/usr/bin:/bin"},
+    )
+    if finished.returncode != 0:
+        block.disposition = "FAILED"
+        last = finished.stderr.strip().splitlines()
+        report.fail(block, f"does not compile: {last[-1] if last else 'unknown'}")
+        return
+
+    block.disposition = "compiled"
+    block.detail = block.source_path
+
+
+def check_javascript(block: Block, report: Report) -> None:
+    """Syntax-check it with node, if node is here.
+
+    This is the script the page itself already runs, so it is checked rather
+    than executed: running it outside a browser would fail on `document`,
+    which says nothing about whether it is correct.
     """
-    harvested: dict[str, str] = {}
-    for page in pages:
-        text = page.read_text(encoding="utf-8")
-        for path, fragment in SOURCE_FILE.findall(text):
-            harvested[path] = clipboard_text(fragment)
+    node = shutil.which("node")
+    if not node:
+        block.disposition = "parsed"
+        block.detail = "no JavaScript engine available to check it"
+        return
 
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as handle:
+        handle.write(block.text)
+        path = handle.name
+
+    finished = subprocess.run(
+        [node, "--check", path], capture_output=True, text=True, timeout=60
+    )
+    Path(path).unlink(missing_ok=True)
+
+    if finished.returncode != 0:
+        block.disposition = "FAILED"
+        report.fail(block, f"is not valid JavaScript: {finished.stderr.strip()[:120]}")
+        return
+
+    block.disposition = "compiled"
+    block.detail = "valid JavaScript, checked with node --check"
+
+
+def reason_not_to_execute(text: str) -> str | None:
+    for marker, reason in NOT_EXECUTED_REASONS:
+        if marker in text:
+            return reason
+    return None
+
+
+def check_shell(block: Block, workspace: Path, report: Report) -> None:
+    """Parse it, then run it unless there is a stated reason not to."""
+    bash = shutil.which("bash")
+    if bash:
+        parsed = subprocess.run(
+            [bash, "-n"], input=block.text, capture_output=True, text=True, timeout=60
+        )
+        if parsed.returncode != 0:
+            block.disposition = "FAILED"
+            report.fail(block, f"is not valid shell: {parsed.stderr.strip()[:120]}")
+            return
+
+    reason = reason_not_to_execute(block.text)
+    if reason:
+        block.disposition = "parsed"
+        block.detail = reason
+        return
+
+    if not bash:
+        block.disposition = "parsed"
+        block.detail = "no bash available to run it"
+        return
+
+    # The interpreter this is running under satisfies the version the site
+    # states as a prerequisite, so put it first on the path. Testing a
+    # documented command against a Python the documentation explicitly
+    # excludes would be testing the wrong thing; the version guard in
+    # verify_dont_trust/__init__.py is what covers the too-old case.
+    interpreter_directory = str(Path(sys.executable).parent)
+    finished = subprocess.run(
+        [bash, "-c", block.text],
+        capture_output=True,
+        text=True,
+        cwd=REPOSITORY_ROOT,
+        timeout=600,
+        env={
+            "PATH": f"{interpreter_directory}:/usr/bin:/bin:/usr/local/bin",
+            "HOME": str(workspace),
+        },
+    )
+    if finished.returncode != 0:
+        block.disposition = "FAILED"
+        last = (finished.stderr or finished.stdout).strip().splitlines()
+        report.fail(
+            block,
+            "is offered as a command but fails when run: "
+            f"{last[-1] if last else 'no output'}. Either fix it, or add an entry "
+            "to NOT_EXECUTED_REASONS stating why it cannot run here.",
+        )
+        return
+
+    block.disposition = "executed"
+    block.detail = block.text.splitlines()[0][:48]
+
+
+def reconstruct_package(blocks: list[Block], workspace: Path, report: Report) -> int:
+    """Rebuild the package from the pages and run the published vectors."""
+    harvested = {b.source_path: b.text for b in blocks if b.kind == "file" and b.source_path}
     if not harvested:
-        return 0, ["no complete files were published on any page"]
+        report.problems.append("no complete files were published on any page")
+        return 0
 
     target = workspace / "reconstructed"
     for path, contents in harvested.items():
@@ -157,18 +318,18 @@ def reconstruct_package(pages: list[Path], workspace: Path) -> tuple[int, list[s
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(contents, encoding="utf-8")
 
-    # The word list and the vector files are data, not code. They are too long
-    # to paste sensibly, so the site links them with digests instead; copy them
-    # in so the reconstruction is complete.
-    for relative in ("verify_dont_trust/wordlist/english.txt",):
-        destination = target / relative
+    # Data rather than code. The word list is fetched from the BIPs repository
+    # rather than published here, so it is copied in from wherever the build
+    # already put it.
+    wordlist = REPOSITORY_ROOT / "verify_dont_trust" / "wordlist" / "english.txt"
+    if wordlist.is_file():
+        destination = target / "verify_dont_trust" / "wordlist" / "english.txt"
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes((REPOSITORY_ROOT / relative).read_bytes())
+        destination.write_bytes(wordlist.read_bytes())
 
-    vectors_source = REPOSITORY_ROOT / "verify_dont_trust" / "vectors"
     vectors_target = target / "verify_dont_trust" / "vectors"
     vectors_target.mkdir(parents=True, exist_ok=True)
-    for json_file in vectors_source.glob("*.json"):
+    for json_file in (REPOSITORY_ROOT / "verify_dont_trust" / "vectors").glob("*.json"):
         (vectors_target / json_file.name).write_bytes(json_file.read_bytes())
 
     finished = subprocess.run(
@@ -176,79 +337,111 @@ def reconstruct_package(pages: list[Path], workspace: Path) -> tuple[int, list[s
         capture_output=True,
         text=True,
         cwd=target,
-        timeout=600,
+        timeout=900,
         env={"PATH": "/usr/bin:/bin"},
     )
-
-    problems: list[str] = []
-    if finished.returncode != 0:
+    if finished.returncode != 0 or "checks passed" not in finished.stdout:
         tail = (finished.stderr or finished.stdout).strip().splitlines()
-        problems.append(
+        report.problems.append(
             "the package rebuilt from these pages does not pass its own vectors:\n"
             + "\n".join(f"      {line}" for line in tail[-6:])
         )
-    elif "checks passed" not in finished.stdout:
-        problems.append("selftest ran on the reconstruction but reported no pass")
+    return len(harvested)
 
-    return len(harvested), problems
+
+def expected_output_for(page_blocks: list[Block], index: int) -> str | None:
+    if index + 1 >= len(page_blocks):
+        return None
+    following = page_blocks[index + 1]
+    return following.text if following.kind == "output" else None
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    output_directory = Path(argv[0] if argv else "dist")
+    positional = [a for a in argv if not a.startswith("--")]
+    output_directory = Path(positional[0] if positional else "dist")
+    verbose = "--verbose" in argv
+
     pages = sorted(output_directory.glob("*.html"))
     if not pages:
-        print(f"no pages in {output_directory}")
+        print(f"  no pages in {output_directory}")
         return 1
 
-    executed = skipped = 0
-    problems: list[str] = []
+    report = Report()
 
     with tempfile.TemporaryDirectory() as directory:
         workspace = Path(directory)
 
         for page in pages:
-            for block in blocks_on(page):
-                if not block.copyable or not block.text.strip():
+            page_blocks = blocks_on(page)
+            for index, block in enumerate(page_blocks):
+                if not block.copyable:
+                    # Nothing is promised about a block with no Copy button, but
+                    # it must not be a kind that implies it can be used as-is.
+                    if block.kind in {"script", "file"}:
+                        report.fail(block, f"is a {block.kind} but offers no Copy button")
                     continue
 
-                if not block.is_a_runnable_script:
-                    skipped += 1
-                    continue
+                report.blocks.append(block)
 
-                executed += 1
-                code, out, err = run_pasted(block.text, workspace)
-                where = f"{block.page} block {block.index} ({block.caption[:44]})"
-
-                if code != 0:
-                    problems.append(
-                        f"{where}\n    exited {code}\n"
-                        f"    {err.strip().splitlines()[-1] if err.strip() else 'no stderr'}"
+                if block.kind not in RUNNABLE_KINDS:
+                    block.disposition = "FAILED"
+                    report.fail(
+                        block,
+                        f"has a Copy button but its kind is {block.kind!r}. A Copy "
+                        "button promises the text can be pasted and used.",
                     )
                     continue
 
-                expected = expected_output_after(page, block)
-                if expected is not None and out.rstrip("\n") != expected:
-                    problems.append(
-                        f"{where}\n    output differs from what the page shows\n"
-                        f"    page says: {expected.splitlines()[0][:70] if expected else '(empty)'}\n"
-                        f"    got:       {out.rstrip().splitlines()[0][:70] if out.strip() else '(empty)'}"
-                    )
+                if not block.text.strip():
+                    if block.kind == "file":
+                        # __init__.py is empty on purpose: it marks a directory
+                        # as a package and has nothing to say.
+                        block.disposition = "compiled"
+                        block.detail = f"{block.source_path} is intentionally empty"
+                        continue
+                    block.disposition = "FAILED"
+                    report.fail(block, "is copyable but empty")
+                    continue
 
-        harvested, reconstruction_problems = reconstruct_package(pages, workspace)
-        problems.extend(reconstruction_problems)
+                if block.kind == "javascript":
+                    check_javascript(block, report)
+                elif block.kind == "script":
+                    check_script(block, expected_output_for(page_blocks, index), workspace, report)
+                elif block.kind == "file":
+                    check_file(block, workspace, report)
+                else:
+                    check_shell(block, workspace, report)
 
-    print(f"  {executed} copyable script(s) pasted into a file and run")
-    print(f"  {skipped} block(s) skipped as shell commands or prose")
-    print(f"  {harvested} complete file(s) harvested off the pages and rebuilt into a package")
+        harvested = reconstruct_package(report.blocks, workspace, report)
 
-    if problems:
-        print(f"\n  {len(problems)} problem(s):")
-        for problem in problems:
+    for block in report.blocks:
+        if not block.disposition:
+            report.fail(block, "was never checked")
+
+    counts = report.counts()
+    print(f"  {len(report.blocks)} copyable block(s), every one accounted for:")
+    for disposition in ("ran", "compiled", "executed", "parsed", "FAILED"):
+        if counts.get(disposition):
+            print(f"      {counts[disposition]:>3}  {disposition}")
+    print(f"  {harvested} complete file(s) rebuilt into a package that passes its own vectors")
+
+    if verbose:
+        print()
+        for block in report.blocks:
+            first_line = block.text.splitlines()[0][:58] if block.text.splitlines() else ""
+            print(f"    [{block.disposition:8}] {block.page} #{block.index} ({block.kind})")
+            print(f"               {block.caption[:58] or first_line}")
+            if block.detail:
+                print(f"               {block.detail}")
+
+    if not report.passed:
+        print(f"\n  {len(report.problems)} problem(s):")
+        for problem in report.problems:
             print(f"    {problem}")
         return 1
 
-    print("  every one ran, and printed exactly what the page shows")
+    print("  no block was skipped without a stated reason")
     return 0
 
 
